@@ -70,6 +70,7 @@ body.dark .seat-icon{color:#6ee7b7}.seat-icon.large{width:64px;height:64px;font-
 .narrow{max-width:720px}.relay-box{text-align:center;margin-top:18px;padding:18px;border-radius:18px;background:var(--glass);border:1px dashed var(--line)}
 .fake-qr{width:150px;height:150px;margin:10px auto;border-radius:16px;background:#fff;padding:12px;display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
 .fake-qr i{background:#10231b;border-radius:2px}.fake-qr i.off{background:transparent}
+.fake-qr img,.fake-qr canvas{grid-column:1/-1;width:126px;height:126px;margin:auto}
 .wait-list li{padding:10px 0;border-bottom:1px solid var(--line)}
 .balance-card strong{display:block;font:800 42px Manrope;margin:12px 0}.plain-list{line-height:1.9;color:var(--muted);padding-left:18px}
 .chat-box{min-height:150px;display:flex;flex-direction:column;gap:10px;margin:16px 0}.chat-msg{padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);max-width:88%}
@@ -90,3 +91,17 @@ body.dark .seat-icon{color:#6ee7b7}.seat-icon.large{width:64px;height:64px;font-
   .orb{filter:blur(55px);opacity:.35}.glass-panel{backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
   .toast{left:16px;right:16px;bottom:86px;text-align:center}
 }
+
+/* Fixes: logo button, about modal, form errors */
+.brand-btn{background:none;color:var(--ink);text-align:left;padding:0}
+.brand-btn.brand-mark{color:#fff}
+button.brand{display:flex}
+.badge-btn{cursor:pointer}.avatar-btn{border:0}
+.form-error{color:#be123c;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);padding:10px 12px;border-radius:12px;font-size:13px;font-weight:600;text-align:left}
+body.dark .form-error{color:#fda4af}
+.modal-backdrop{position:fixed;inset:0;z-index:60;background:rgba(4,12,9,.55);backdrop-filter:blur(6px);display:grid;place-items:center;padding:18px;overflow-y:auto}
+.modal-card{position:relative;width:min(520px,100%);border-radius:26px;padding:30px;text-align:center;background:var(--glass-strong)}
+.modal-card h2{font:800 30px Manrope;margin:12px 0 2px}.modal-card h3{font:700 16px Manrope;margin:20px 0 6px;text-align:left}
+.modal-card .plain-list{text-align:left}
+.modal-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:var(--glass);border:1px solid var(--line);color:var(--ink);font-weight:800}
+:focus-visible{outline:3px solid rgba(16,185,129,.55);outline-offset:2px}

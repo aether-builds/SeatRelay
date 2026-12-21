@@ -4,7 +4,7 @@ const API = "http://127.0.0.1:8000";
 const $ = id => document.getElementById(id);
 
 let role = "student";
-let userName = "Surya Pratap Singh";
+let userName = "";
 let desks = [];
 let selected = null;
 let myDesk = null;
@@ -19,9 +19,9 @@ function demoDesks() {
   for (let i = 1; i <= 12; i++) {
     list.push({ id: i, name: "Desk " + i, status: "free", student: null });
   }
-  list[1].status = "occupied"; list[1].student = "Afeefa Zareen Khan";
-  list[4].status = "break"; list[4].student = "Riya Sharma";
-  list[7].status = "relay"; list[7].student = "Aman Gupta";
+  list[1].status = "occupied"; list[1].student = "Demo student";
+  list[4].status = "break"; list[4].student = "Demo student";
+  list[7].status = "relay"; list[7].student = "Demo student";
   return list;
 }
 
@@ -58,11 +58,45 @@ function pickRole(next) {
   role = next;
   $("roleStudent").classList.toggle("active", role === "student");
   $("roleOwner").classList.toggle("active", role === "owner");
-  $("loginName").value = role === "owner" ? "Afeefa Zareen Khan" : "Surya Pratap Singh";
 }
 
-async function enterApp() {
-  userName = $("loginName").value.trim() || "Surya Pratap Singh";
+// Form validation helpers
+function showError(id, msg) {
+  const box = $(id);
+  box.textContent = msg;
+  box.classList.remove("hidden");
+}
+function hideError(id) { $(id).classList.add("hidden"); }
+function validName(name) { return name.trim().length >= 3; }
+function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()); }
+
+function submitLogin(event) {
+  event.preventDefault();
+  const name = $("loginName").value.trim();
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+  hideError("loginError");
+  if (!validName(name)) { showError("loginError", "Please enter your full name (at least 3 letters)."); $("loginName").focus(); return false; }
+  if (!validEmail(email)) { showError("loginError", "Please enter a valid email, like you@example.com."); $("loginEmail").focus(); return false; }
+  if (password.length < 6) { showError("loginError", "Password must be at least 6 characters."); $("loginPassword").focus(); return false; }
+  enterApp(name);
+  return false;
+}
+
+function openAbout() { $("aboutModal").classList.remove("hidden"); }
+function closeAbout(event) {
+  if (event && event.target !== event.currentTarget) return;
+  $("aboutModal").classList.add("hidden");
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeAbout(); });
+
+async function refreshBackend() {
+  await loadDesks();
+  toast(backendOn ? "Backend live, desks refreshed" : "Backend off, showing demo desks");
+}
+
+async function enterApp(name) {
+  userName = name;
   $("sideUserName").textContent = userName;
   $("sideUserRole").textContent = role === "owner" ? "Owner account" : "Student account";
   $("sideAvatar").textContent = userName[0];
@@ -70,6 +104,8 @@ async function enterApp() {
   const hour = new Date().getHours();
   const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   $("greeting").textContent = part + ", " + userName.split(" ")[0];
+  $("claimName").value = userName;
+  $("waitName").value = userName;
   $("loginScreen").classList.add("hidden");
   $("appScreen").classList.remove("hidden");
   await loadDesks();
@@ -81,6 +117,9 @@ async function enterApp() {
 function logout() {
   $("appScreen").classList.add("hidden");
   $("loginScreen").classList.remove("hidden");
+  $("loginPassword").value = "";
+  hideError("loginError");
+  toast("Signed out");
 }
 
 function showPage(page) {
@@ -115,7 +154,7 @@ function seatButton(desk) {
   b.className = "seat " + desk.status + (myDesk === desk.id ? " mine" : "");
   b.textContent = "D-" + String(desk.id).padStart(2, "0");
   b.title = desk.name + " - " + statusLabel(desk.status);
-  b.disabled = desk.status !== "free" && desk.id !== myDesk;
+  b.setAttribute("aria-label", desk.name + " " + statusLabel(desk.status));
   b.onclick = () => selectDesk(desk.id);
   return b;
 }
@@ -223,15 +262,19 @@ async function createRelay() {
 }
 
 function copyRelay() {
+  if (!lastToken) { toast("Create a relay pass first"); return; }
   const text = "seatrelay.app/relay/" + lastToken;
   if (navigator.clipboard) navigator.clipboard.writeText(text);
   toast("Relay link copied");
 }
 
+function submitClaim(event) { event.preventDefault(); claimRelay(); return false; }
 async function claimRelay() {
   const token = $("claimToken").value.trim();
-  const name = $("claimName").value.trim() || userName;
-  if (!token) { toast("Enter relay token"); return; }
+  const name = $("claimName").value.trim();
+  hideError("claimError");
+  if (!token) { showError("claimError", "Enter the relay token from the QR pass."); $("claimToken").focus(); return; }
+  if (!validName(name)) { showError("claimError", "Enter your full name to claim the seat."); $("claimName").focus(); return; }
   const data = await api("/api/relay/" + token + "/claim", "POST", { student: name });
   if (data && !data.ok) { toast(data.message); return; }
   if (data && data.desk) {
@@ -241,14 +284,21 @@ async function claimRelay() {
     desk.status = "occupied"; desk.student = name; myDesk = desk.id;
   }
   userName = name;
+  $("sideUserName").textContent = userName;
+  $("sideAvatar").textContent = userName[0];
+  $("topAvatar").textContent = userName[0];
+  $("waitName").value = userName;
   toast("Seat relayed to " + name);
   if (backendOn) await loadDesks(); else renderAll();
   showPage("dashboard");
 }
 
 // Waitlist
+function submitWaitlist(event) { event.preventDefault(); joinWaitlist(); return false; }
 async function joinWaitlist() {
-  const name = $("waitName").value.trim() || userName;
+  const name = $("waitName").value.trim();
+  hideError("waitError");
+  if (!validName(name)) { showError("waitError", "Enter your full name to join the waitlist."); $("waitName").focus(); return; }
   const data = await api("/api/waitlist", "POST", { student: name });
   if (data && !data.ok) { toast(data.message); }
   if (!waitlist.includes(name)) waitlist.push(name);
@@ -311,9 +361,14 @@ async function setMode(mode) {
   loadOwner(); loadWallet();
 }
 
-// QR pass, simple pattern from text
+// QR pass, real scannable code when the QR library loads
 function drawQr(box, text) {
   box.innerHTML = "";
+  if (window.QRCode) {
+    new QRCode(box, { text: text, width: 126, height: 126 });
+    return;
+  }
+  // Offline fallback pattern, token text stays visible below
   let seed = 0;
   for (const c of text) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
   for (let i = 0; i < 81; i++) {
@@ -395,9 +450,10 @@ function askAssistant(q) {
   else if (q.includes("wait")) ans = waitlist.length ? waitlist.length + " students are waiting." : "Waitlist is empty right now.";
   setTimeout(() => addChat(ans, false), 250);
 }
+function submitChat(event) { event.preventDefault(); sendChat(); return false; }
 function sendChat() {
   const q = $("chatInput").value.trim().toLowerCase();
-  if (!q) return;
+  if (!q) { toast("Type a question first"); return; }
   $("chatInput").value = "";
   askAssistant(q);
 }
@@ -408,3 +464,25 @@ renderAll();
 renderWaitlist();
 drawFocus();
 $("studyStats").textContent = "Studied today: " + Number(localStorage.getItem("seatrelay_study_mins") || 0) + " min";
+
+// Settings toggles, saved in this browser
+let alertsOn = localStorage.getItem("seatrelay_alerts") !== "off";
+let fairOn = localStorage.getItem("seatrelay_fair") === "on";
+function drawSettings() {
+  $("alertsBtn").textContent = alertsOn ? "On" : "Off";
+  $("fairBtn").textContent = fairOn ? "On" : "Off";
+}
+function toggleAlerts() {
+  alertsOn = !alertsOn;
+  localStorage.setItem("seatrelay_alerts", alertsOn ? "on" : "off");
+  drawSettings();
+  toast(alertsOn ? "Waitlist alerts on" : "Waitlist alerts off");
+}
+function toggleFairMode() {
+  if (role !== "owner") { toast("Only the owner can change fair mode. Login as Owner to try it."); return; }
+  fairOn = !fairOn;
+  localStorage.setItem("seatrelay_fair", fairOn ? "on" : "off");
+  drawSettings();
+  toast(fairOn ? "Exam-week fair mode on" : "Exam-week fair mode off");
+}
+drawSettings();

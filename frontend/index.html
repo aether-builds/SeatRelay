@@ -15,19 +15,24 @@
 <!-- Login screen -->
 <section id="loginScreen" class="login-wrap">
   <div class="login-card glass-panel">
-    <div class="brand-mark big">S</div>
+    <button type="button" class="brand-mark big brand-btn" onclick="openAbout()" aria-label="About SeatRelay" title="About SeatRelay">S</button>
     <h1>SeatRelay</h1>
     <p class="tagline">Scan. Sit. Relay.</p>
     <p class="muted">Smart library seat relay for students and reading room owners.</p>
     <div class="role-row">
-      <button id="roleStudent" class="role-btn active" onclick="pickRole('student')">Student</button>
-      <button id="roleOwner" class="role-btn" onclick="pickRole('owner')">Owner</button>
+      <button type="button" id="roleStudent" class="role-btn active" onclick="pickRole('student')">Student</button>
+      <button type="button" id="roleOwner" class="role-btn" onclick="pickRole('owner')">Owner</button>
     </div>
-    <label>Full name</label>
-    <input id="loginName" type="text" value="Surya Pratap Singh">
-    <label>Email</label>
-    <input id="loginEmail" type="email" placeholder="you@example.com">
-    <button class="btn wide" onclick="enterApp()">Continue to SeatRelay</button>
+    <form id="loginForm" novalidate onsubmit="return submitLogin(event)">
+      <label for="loginName">Full name</label>
+      <input id="loginName" type="text" placeholder="Your full name" autocomplete="name">
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+      <p id="loginError" class="form-error hidden" role="alert"></p>
+      <button type="submit" class="btn wide">Continue to SeatRelay</button>
+    </form>
     <p class="small muted">Demo login for hackathon build. Team AETHER.</p>
   </div>
 </section>
@@ -35,10 +40,10 @@
 <!-- Main app -->
 <div id="appScreen" class="app hidden">
   <aside class="sidebar glass-panel">
-    <div class="brand">
-      <div class="brand-mark">S</div>
-      <div class="brand-name">SeatRelay<small>SMART STUDY INFRASTRUCTURE</small></div>
-    </div>
+    <button type="button" class="brand brand-btn" onclick="openAbout()" aria-label="About SeatRelay" title="About SeatRelay">
+      <span class="brand-mark">S</span>
+      <span class="brand-name">SeatRelay<small>SMART STUDY INFRASTRUCTURE</small></span>
+    </button>
     <nav class="nav">
       <button data-page="dashboard" class="active" onclick="showPage('dashboard')"><span>Dashboard</span></button>
       <button data-page="seats" onclick="showPage('seats')"><span>Find a seat</span></button>
@@ -52,8 +57,8 @@
       <button data-page="settings" onclick="showPage('settings')"><span>Settings</span></button>
     </nav>
     <div class="side-user">
-      <div class="avatar" id="sideAvatar">S</div>
-      <div><b id="sideUserName">Surya Pratap Singh</b><small id="sideUserRole">Student account</small></div>
+      <div class="avatar" id="sideAvatar">?</div>
+      <div><b id="sideUserName">Your name</b><small id="sideUserRole">Student account</small></div>
     </div>
   </aside>
 
@@ -61,9 +66,9 @@
     <header class="topbar glass-panel">
       <div class="crumb">SeatRelay <span>/</span> <b id="crumb">Dashboard</b></div>
       <div class="top-actions">
-        <span id="backendBadge" class="badge">Demo mode</span>
+        <button type="button" id="backendBadge" class="badge badge-btn" onclick="refreshBackend()" title="Tap to refresh live data">Demo mode</button>
         <button class="btn outline small-btn" id="themeBtn" onclick="toggleTheme()">Dark mode</button>
-        <div class="avatar" id="topAvatar">S</div>
+        <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open settings" title="Settings">?</button>
       </div>
     </header>
 
@@ -71,7 +76,7 @@
       <!-- Dashboard -->
       <section id="page-dashboard" class="page">
         <div class="heading">
-          <div><div class="eyebrow">TODAY</div><h1 id="greeting">Good evening, Surya</h1><p class="muted">Reserve a desk, take an honest break, relay your seat to the next student.</p></div>
+          <div><div class="eyebrow">TODAY</div><h1 id="greeting">Good evening</h1><p class="muted">Reserve a desk, take an honest break, relay your seat to the next student.</p></div>
           <button class="btn" onclick="showPage('seats')">Find a seat</button>
         </div>
         <div class="grid stats">
@@ -139,11 +144,14 @@
           <div class="card glass-panel">
             <h3>Claim a relay seat</h3>
             <p class="muted">Next student enters the token, or scans the QR in the library.</p>
-            <label>Relay token</label>
-            <input id="claimToken" type="text" placeholder="relay-1-1">
-            <label>Your name</label>
-            <input id="claimName" type="text" value="Afeefa Zareen Khan">
-            <button class="btn wide" onclick="claimRelay()">Claim seat</button>
+            <form novalidate onsubmit="return submitClaim(event)">
+              <label for="claimToken">Relay token</label>
+              <input id="claimToken" type="text" placeholder="relay-1-1">
+              <label for="claimName">Your name</label>
+              <input id="claimName" type="text" placeholder="Your full name">
+              <p id="claimError" class="form-error hidden" role="alert"></p>
+              <button type="submit" class="btn wide">Claim seat</button>
+            </form>
             <p class="muted small">On-time relay earns relay credits in the full product.</p>
           </div>
         </div>
@@ -153,9 +161,12 @@
       <section id="page-waitlist" class="page hidden">
         <div class="heading"><div><div class="eyebrow">FAIR QUEUE</div><h1>Waitlist</h1><p class="muted">No free seat? Join the queue and get notified when a seat frees or is relayed.</p></div></div>
         <div class="card glass-panel narrow">
-          <label>Your name</label>
-          <input id="waitName" type="text" value="Afeefa Zareen Khan">
-          <button class="btn wide" onclick="joinWaitlist()">Join waitlist</button>
+          <form novalidate onsubmit="return submitWaitlist(event)">
+            <label for="waitName">Your name</label>
+            <input id="waitName" type="text" placeholder="Your full name">
+            <p id="waitError" class="form-error hidden" role="alert"></p>
+            <button type="submit" class="btn wide">Join waitlist</button>
+          </form>
           <p id="waitInfo" class="muted"></p>
           <h3>Current queue</h3>
           <ol id="waitList" class="wait-list"></ol>
@@ -178,7 +189,7 @@
       <section id="page-pass" class="page hidden">
         <div class="heading"><div><div class="eyebrow">SECURE ACCESS</div><h1>QR access pass</h1><p class="muted">Desk QR check-in pass for your booked seat. In the library, scan the printed desk sticker.</p></div></div>
         <div class="card glass-panel narrow pass-card">
-          <div class="brand-mark">S</div><h3 id="passSeat">No active booking</h3><p class="muted" id="passText">Book a seat first, your pass appears here.</p>
+          <button type="button" class="brand-mark brand-btn" onclick="openAbout()" aria-label="About SeatRelay">S</button><h3 id="passSeat">No active booking</h3><p class="muted" id="passText">Book a seat first, your pass appears here.</p>
           <div class="fake-qr" id="passQr"></div><p class="small muted" id="passCaption">SEATRELAY PASS</p>
           <button class="btn wide" onclick="checkIn()">Simulate desk QR check-in</button>
         </div>
@@ -201,7 +212,7 @@
         <div class="card glass-panel narrow">
           <div class="btn-row"><button class="btn light small-btn" onclick="askAssistant('free seats')">Free seats?</button><button class="btn light small-btn" onclick="askAssistant('relay')">Relay seat?</button><button class="btn light small-btn" onclick="askAssistant('price')">Price?</button><button class="btn light small-btn" onclick="askAssistant('waitlist')">Waitlist?</button></div>
           <div id="chatBox" class="chat-box"></div>
-          <div class="chat-row"><input id="chatInput" type="text" placeholder="Ask about seats"><button class="btn" onclick="sendChat()">Ask</button></div>
+          <form class="chat-row" onsubmit="return submitChat(event)"><input id="chatInput" type="text" placeholder="Ask about seats"><button type="submit" class="btn">Ask</button></form>
         </div>
       </section>
 
@@ -228,8 +239,8 @@
         <div class="heading"><div><div class="eyebrow">ACCOUNT</div><h1>Settings</h1><p class="muted">Simple controls for the demo build.</p></div></div>
         <div class="card glass-panel narrow">
           <div class="setting-row"><div><b>Dark mode</b><p class="muted small">Glass theme in light and dark.</p></div><button class="btn light small-btn" onclick="toggleTheme()">Toggle</button></div>
-          <div class="setting-row"><div><b>Waitlist alerts</b><p class="muted small">Notify when a seat frees.</p></div><button class="btn light small-btn" onclick="toast('Waitlist alerts on')">On</button></div>
-          <div class="setting-row"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" onclick="toast('Fair mode saved for owner')">Owner</button></div>
+          <div class="setting-row"><div><b>Waitlist alerts</b><p class="muted small">Notify when a seat frees.</p></div><button class="btn light small-btn" id="alertsBtn" onclick="toggleAlerts()">On</button></div>
+          <div class="setting-row"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" id="fairBtn" onclick="toggleFairMode()">Off</button></div>
           <button class="btn outline wide" onclick="logout()">Sign out</button>
           <p class="muted small center">SeatRelay by Team AETHER - Surya Pratap Singh and Afeefa Zareen Khan</p>
         </div>
@@ -246,7 +257,33 @@
   </nav>
 </div>
 
+
+<!-- About panel, opened by tapping the S logo -->
+<div id="aboutModal" class="modal-backdrop hidden" onclick="closeAbout(event)">
+  <div class="modal-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <button type="button" class="modal-close" onclick="closeAbout()" aria-label="Close">x</button>
+    <div class="brand-mark big">S</div>
+    <h2 id="aboutTitle">SeatRelay</h2>
+    <p class="tagline">Scan. Sit. Relay.</p>
+    <p class="muted">QR seat relay for smart libraries and study rooms. Every desk gets a live digital identity, so students see free seats before entering and owners see live occupancy.</p>
+    <h3>Team AETHER</h3>
+    <ul class="plain-list">
+      <li><b>Surya Pratap Singh</b> - Team Leader and Full-Stack Developer</li>
+      <li><b>Afeefa Zareen Khan</b> - Frontend, UI/UX and Backend Support</li>
+    </ul>
+    <h3>How it works</h3>
+    <ol class="plain-list">
+      <li>Scan the desk QR and check in. One student, one seat.</li>
+      <li>Going out? Start 20-minute Break Mode with a visible back-by time.</li>
+      <li>Leaving? Release the seat and relay it by QR to the next student.</li>
+      <li>Break time over? The seat auto-releases and the waitlist is notified.</li>
+    </ol>
+    <p class="muted small">Free campus mode with refundable deposit, or paid private library mode at Rs 20 per hour. Test payment in this demo.</p>
+    <button type="button" class="btn wide" onclick="closeAbout()">Got it</button>
+  </div>
+</div>
 <div id="toast" class="toast hidden"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
