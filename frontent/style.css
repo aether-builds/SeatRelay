@@ -495,7 +495,7 @@ border-radius: 20px 20px 0 0; border-bottom: 0;
 .bottom-btn {
 background: transparent; color: var(--muted);
 display: flex; flex-direction: column; align-items: center; gap: 2px;
-font-size: 10px; font-weight: 700; padding: 5px 6px; min-height: 44px;
+font-size: 10px; font-weight: 699; padding: 5px 6px; min-height: 44px;
 }
 .bottom-btn.active, .bottom-btn.focus-live { color: var(--emerald); }
 .bottom-btn span { font-size: 16px; }

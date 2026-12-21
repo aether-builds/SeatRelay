@@ -478,4 +478,6 @@ function showToast(msg) {
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2500);
 }
 
-initDesks(); renderLibrarySelect(); renderAll();
+initDesks();
+renderLibrarySelect(); 
+renderAll();
