@@ -1,0 +1,5 @@
+body { font-family: sans-serif; background: #111827; color: #f8ead0; padding: 20px; }
+#deskGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.desk { border: 1px solid #e8b64c; border-radius: 12px; padding: 16px; text-align: center; }
+.desk.free { background: #14532d; }
+.desk.occupied { background: #7f1d1d; }
