@@ -1,483 +1,410 @@
-const $ = (id) => document.getElementById(id);
+// SeatRelay frontend logic
+// Backend first, demo data fallback if backend is off
+const API = "http://127.0.0.1:8000";
+const $ = id => document.getElementById(id);
 
-const state = {
-  loggedIn: false, demoMode: false, role: "student",
-  userName: "Afeefa Zareen Khan", userEmail: "afeefa0907@gmail.com",
-  darkMode: true, paidMode: true,
-  libraries: [
-    { id: "lib-1", name: "Central Campus Hall", location: "Main Academic Block", podRate: 20, todayEarnings: 1840, monthEarnings: 42600 },
-    { id: "lib-2", name: "Aether 24x7 Reading Lounge", location: "Knowledge Park Wing", podRate: 25, todayEarnings: 1290, monthEarnings: 31400 }
-  ],
-  activeLibId: "lib-1",
-  desks: [], selectedDeskId: "A-01", filter: "all",
-  activeSeat: null, onBreak: false, breakSeconds: 20 * 60, breakInterval: null,
-  relayCode: null, waitlistJoined: false,
-  wallet: 200, depositHeld: false, credits: 30, autoReleasedCount: 5,
-  focusDurationMin: 25, focusSeconds: 25 * 60, focusRunning: false, focusInterval: null,
-  todayMinutes: 105, sessionsDone: 4
-};
+let role = "student";
+let userName = "Surya Pratap Singh";
+let desks = [];
+let selected = null;
+let myDesk = null;
+let backendOn = false;
+let waitlist = [];
+let wallet = 0;
+let settings = { mode: "paid", price_per_hour: 20, deposit: 20 };
 
-function getActiveLibrary() {
-  return state.libraries.find((l) => l.id === state.activeLibId) || state.libraries[0];
-}
-
-function initDesks() {
-  const lib = getActiveLibrary();
-  const zones = [
-    { prefix: "A", name: "Quiet Study", price: 0 },
-    { prefix: "B", name: "Collaborative", price: 0 },
-    { prefix: "C", name: "Acoustic Pod", price: lib.podRate }
-  ];
-  const names = ["Riya S.", "Kabir M.", "Surya P.", "Ananya V."];
-  state.desks = [];
-  zones.forEach((z, zi) => {
-    for (let i = 1; i <= 5; i++) {
-      const id = `${z.prefix}-0${i}`;
-      let status = "free", student = "—";
-      if (id === "A-04" || id === "B-02") status = "relay";
-      else if (id === "A-03" || id === "C-04") { status = "break"; student = names[(i + zi) % names.length]; }
-      else if (i % 2 === 0 && id !== "A-02") { status = "occupied"; student = names[i % names.length]; }
-      state.desks.push({ id, zone: z.name, status, student, price: z.price });
-    }
-  });
-}
-
-/* Auth & Demo */
-document.querySelectorAll(".role-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".role-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.role = btn.dataset.role;
-  });
-});
-
-$("loginBtn").addEventListener("click", () => {
-  state.demoMode = false;
-  state.userName = $("nameInput").value.trim() || "Afeefa Zareen Khan";
-  completeAuth();
-  showToast(`Welcome, ${state.userName.split(" ")[0]}!`);
-});
-
-function launchDemoMode(role) {
-  state.demoMode = true;
-  state.role = role;
-  state.userName = role === "owner" ? "Afeefa (Librarian Demo)" : "Afeefa Zareen Khan";
-  completeAuth();
-  showToast(`${role === "owner" ? "Librarian" : "Student"} Demo Mode active.`);
-}
-
-let authTransitioning = false;
-
-function completeAuth() {
-  if (authTransitioning) return;
-  const loginView = $("view-login");
-  const appRoot = $("appRoot");
-  const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const revealMainApp = () => {
-    state.loggedIn = true;
-    loginView.classList.remove("is-exiting", "is-entering");
-    appRoot.classList.remove("auth-locked");
-    $("sideName").textContent = state.userName;
-    $("sideAvatar").textContent = state.userName.charAt(0).toUpperCase();
-    $("sideRole").textContent = state.role === "owner" ? "Librarian / Owner" : "Student account";
-    $("modePill").classList.toggle("demo-active", state.demoMode);
-    $("backendText").textContent = state.demoMode ? "Demo sandbox" : "Live workspace";
-
-    // Role-based visibility: only Librarians can see or open the Librarian Console
-    $("studentMenuGroup").classList.remove("hidden");
-    $("librarianMenuGroup").classList.toggle("hidden", state.role !== "owner");
-
-    renderLibrarySelect();
-    renderAll();
-    switchView(state.role === "owner" ? "owner" : "home");
-
-    if (!prefersReduced) {
-      appRoot.classList.add("is-entering-main");
-      setTimeout(() => {
-        appRoot.classList.remove("is-entering-main");
-        authTransitioning = false;
-      }, 760);
-    } else {
-      authTransitioning = false;
-    }
-  };
-
-  if (prefersReduced || !loginView.classList.contains("active")) {
-    revealMainApp();
-    return;
+// Demo desks, used only when backend is off
+function demoDesks() {
+  const list = [];
+  for (let i = 1; i <= 12; i++) {
+    list.push({ id: i, name: "Desk " + i, status: "free", student: null });
   }
-
-  authTransitioning = true;
-  loginView.classList.remove("is-entering");
-  loginView.classList.add("is-exiting");
-  setTimeout(revealMainApp, 380);
+  list[1].status = "occupied"; list[1].student = "Afeefa Zareen Khan";
+  list[4].status = "break"; list[4].student = "Riya Sharma";
+  list[7].status = "relay"; list[7].student = "Aman Gupta";
+  return list;
 }
 
-$("logoutBtn").addEventListener("click", () => {
-  if (authTransitioning) return;
-  const loginView = $("view-login");
-  const appRoot = $("appRoot");
-  const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  state.loggedIn = false;
-  $("librarianMenuGroup").classList.add("hidden");
-  appRoot.classList.remove("is-entering-main");
-  appRoot.classList.add("auth-locked");
-  switchView("login");
-
-  if (!prefersReduced) {
-    loginView.classList.remove("is-exiting");
-    loginView.classList.add("is-entering");
-    setTimeout(() => loginView.classList.remove("is-entering"), 500);
-  }
-});
-
-/* Navigation & Theme */
-function switchView(viewName) {
-  if (viewName === "owner" && state.role !== "owner") {
-    viewName = "home";
-    showToast("Librarian Console is restricted to librarian accounts.");
-  }
-
-  document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
-  const target = $(`view-${viewName}`);
-  if (target) target.classList.add("active");
-  document.querySelectorAll(".nav-btn, .bottom-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
-  const titles = {
-    home: `Good evening, ${state.userName.split(" ")[0]}`,
-    focus: "Focus Mode",
-    floor: "Live Floor Map",
-    myseat: "My Seat & Relay",
-    wallet: "Wallet & Credits",
-    assistant: "Seat Assistant",
-    owner: "Librarian Console",
-    qna: "Q&A & Help",
-    settings: "Settings"
-  };
-  if (titles[viewName]) $("pageTitle").textContent = titles[viewName];
-  renderAll();
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add("hidden"), 2800);
 }
 
-document.querySelectorAll(".nav-btn, .bottom-btn").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
-document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.go)));
+// Small API helper, returns null if backend is off
+async function api(path, method, body) {
+  try {
+    const options = { method: method || "GET", headers: { "Content-Type": "application/json" } };
+    if (body) options.body = JSON.stringify(body);
+    const res = await fetch(API + path, options);
+    if (!res.ok) return null;
+    backendOn = true;
+    updateBadge();
+    return await res.json();
+  } catch (e) {
+    backendOn = false;
+    updateBadge();
+    return null;
+  }
+}
+
+function updateBadge() {
+  $("backendBadge").textContent = backendOn ? "Backend live" : "Demo mode";
+}
+
+function pickRole(next) {
+  role = next;
+  $("roleStudent").classList.toggle("active", role === "student");
+  $("roleOwner").classList.toggle("active", role === "owner");
+  $("loginName").value = role === "owner" ? "Afeefa Zareen Khan" : "Surya Pratap Singh";
+}
+
+async function enterApp() {
+  userName = $("loginName").value.trim() || "Surya Pratap Singh";
+  $("sideUserName").textContent = userName;
+  $("sideUserRole").textContent = role === "owner" ? "Owner account" : "Student account";
+  $("sideAvatar").textContent = userName[0];
+  $("topAvatar").textContent = userName[0];
+  const hour = new Date().getHours();
+  const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  $("greeting").textContent = part + ", " + userName.split(" ")[0];
+  $("loginScreen").classList.add("hidden");
+  $("appScreen").classList.remove("hidden");
+  await loadDesks();
+  await loadOwner();
+  await loadWallet();
+  showPage(role === "owner" ? "owner" : "dashboard");
+}
+
+function logout() {
+  $("appScreen").classList.add("hidden");
+  $("loginScreen").classList.remove("hidden");
+}
+
+function showPage(page) {
+  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+  $("page-" + page).classList.remove("hidden");
+  document.querySelectorAll("[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  $("crumb").textContent = page[0].toUpperCase() + page.slice(1);
+  if (page === "owner") loadOwner();
+  if (page === "wallet") loadWallet();
+  if (page === "pass") renderPass();
+  window.scrollTo(0, 0);
+}
 
 function toggleTheme() {
-  state.darkMode = !state.darkMode;
-  document.documentElement.setAttribute("data-theme", state.darkMode ? "dark" : "light");
-  $("darkSwitch").classList.toggle("on", state.darkMode);
-}
-$("themeBtn").addEventListener("click", toggleTheme);
-$("darkSwitch").addEventListener("click", toggleTheme);
-
-/* Focus Mode */
-function openFocusDrawer() { $("focusDrawerBackdrop").classList.remove("hidden"); }
-function closeFocusDrawer(e) {
-  if (!e || e.target === $("focusDrawerBackdrop")) $("focusDrawerBackdrop").classList.add("hidden");
+  document.body.classList.toggle("dark");
+  $("themeBtn").textContent = document.body.classList.contains("dark") ? "Light mode" : "Dark mode";
 }
 
-function setFocusDuration(mins) {
-  if (state.focusRunning) return;
-  state.focusDurationMin = mins;
-  state.focusSeconds = mins * 60;
-  document.querySelectorAll(".dur-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.mins) === mins));
-  updateFocusUI();
-}
-
-function toggleFocusRun() {
-  if (state.focusRunning) {
-    state.focusRunning = false;
-    clearInterval(state.focusInterval);
-    showToast("Focus timer paused.");
-  } else {
-    state.focusRunning = true;
-    clearInterval(state.focusInterval);
-    state.focusInterval = setInterval(() => {
-      state.focusSeconds = Math.max(0, state.focusSeconds - 1);
-      updateFocusUI();
-      if (state.focusSeconds === 0) saveFocusSession(true);
-    }, 1000);
-    showToast("Focus Mode started!");
-  }
-  updateFocusUI();
-}
-
-function saveFocusSession(auto = false) {
-  const doneMin = Math.max(1, state.focusDurationMin - Math.ceil(state.focusSeconds / 60) || state.focusDurationMin);
-  clearInterval(state.focusInterval);
-  state.focusRunning = false;
-  state.todayMinutes += doneMin;
-  state.sessionsDone += 1;
-  state.focusSeconds = state.focusDurationMin * 60;
-  updateFocusUI();
-  showToast(auto ? `Completed ${doneMin}m focus block!` : `Saved ${doneMin}m to study log.`);
-}
-
-function resetFocus() {
-  clearInterval(state.focusInterval);
-  state.focusRunning = false;
-  state.focusSeconds = state.focusDurationMin * 60;
-  updateFocusUI();
-}
-
-function updateFocusUI() {
-  const m = String(Math.floor(state.focusSeconds / 60)).padStart(2, "0");
-  const s = String(state.focusSeconds % 60).padStart(2, "0");
-  const clock = `${m}:${s}`;
-  const ratio = state.focusSeconds / (state.focusDurationMin * 60);
-
-  $("focusTime").textContent = clock;
-  $("focusDialClock").textContent = clock;
-  $("drawerClock").textContent = clock;
-  $("fabClock").textContent = clock;
-  $("topFocusBtn").textContent = `◉ Focus: ${clock}`;
-  $("sideFocusPill").textContent = state.focusRunning ? clock : "OFF";
-
-  $("focusDialRing").style.strokeDashoffset = (477.52 * (1 - ratio)).toFixed(2);
-  $("focusDialSub").textContent = state.focusRunning ? "ALERTS SILENCED" : `${state.focusDurationMin} MIN GOAL`;
-
-  const label = state.focusRunning ? "Pause" : "Start";
-  $("homeFocusToggleBtn").textContent = label;
-  $("drawerToggleBtn").textContent = label;
-  $("focusMainBtn").textContent = state.focusRunning ? "Pause Focus" : "Start Focus";
-  $("focusState").textContent = state.focusRunning ? "Focusing" : "Ready";
-  $("focusPageBadge").textContent = state.focusRunning ? "Active" : "Ready";
-
-  $("topFocusBtn").classList.toggle("live", state.focusRunning);
-  $("sideFocusBtn")?.classList.toggle("focus-live", state.focusRunning);
-  $("focusFab").classList.toggle("paused", !state.focusRunning && state.focusSeconds < state.focusDurationMin * 60);
-  $("mobileFocusTab").classList.toggle("focus-live", state.focusRunning);
-
-  const h = Math.floor(state.todayMinutes / 60);
-  $("todayStudy").textContent = `${h}h ${state.todayMinutes % 60}m`;
-  $("sessionCount").textContent = state.sessionsDone;
-  $("creditCount").textContent = state.credits;
-}
-
-/* Floor & Booking */
-document.querySelectorAll(".filter-btn").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".filter-btn").forEach((x) => x.classList.remove("active"));
-  b.classList.add("active");
-  state.filter = b.dataset.filter;
-  renderFloor();
-}));
-
-$("refreshBtn").addEventListener("click", () => { renderAll(); showToast("Floor map refreshed."); });
-
-function makeDeskEl(d) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  const active = state.selectedDeskId === d.id || state.activeSeat?.id === d.id;
-  btn.className = `desk-btn ${d.status} ${active ? "selected" : ""}`;
-  btn.textContent = d.id;
-  if (state.filter !== "all" && d.status !== state.filter) btn.style.opacity = "0.25";
-  btn.addEventListener("click", () => { state.selectedDeskId = d.id; renderFloor(); });
-  return btn;
-}
-
-function renderFloor() {
-  const lib = getActiveLibrary();
-  $("topVenueLabel").textContent = `SMART LIBRARY · ${lib.name.toUpperCase()}`;
-  $("homeFloorSub").textContent = `${lib.name} · ${state.desks.length} live desks`;
-  $("zoneCHeading").textContent = `Zone C · Acoustic Pods (${state.paidMode ? `₹${lib.podRate}/hr` : "Free Mode"})`;
-
-  const free = state.desks.filter((d) => d.status === "free").length;
-  const occ = state.desks.filter((d) => d.status === "occupied").length;
-  const brk = state.desks.filter((d) => d.status === "break").length;
-  const relays = state.desks.filter((d) => d.status === "relay");
-
-  $("freeCount").textContent = free;
-  $("occupiedCount").textContent = occ;
-  $("breakCount").textContent = brk;
-  $("relayCount").textContent = relays.length;
-  $("heroRelaySeat").textContent = relays[0] ? relays[0].id : "NONE";
-
-  $("miniSeats").innerHTML = "";
-  state.desks.slice(0, 12).forEach((d) => $("miniSeats").appendChild(makeDeskEl(d)));
-
-  ["A", "B", "C"].forEach((p) => {
-    const g = $(`deskGrid${p}`);
-    g.innerHTML = "";
-    state.desks.filter((d) => d.id.startsWith(p)).forEach((d) => g.appendChild(makeDeskEl(d)));
-  });
-
-  const sel = state.desks.find((d) => d.id === state.selectedDeskId) || state.desks[0];
-  $("detailDesk").textContent = sel.id;
-  $("detailLibrary").textContent = lib.name;
-  $("detailZone").textContent = sel.zone;
-  $("detailStatus").textContent = sel.status.toUpperCase();
-  const fee = state.paidMode ? sel.price : 0;
-  $("detailPrice").textContent = fee > 0 ? `₹${fee}/hour` : "Free";
-  $("bookBtn").disabled = !((sel.status === "free" || sel.status === "relay") && !state.activeSeat);
-  $("bookBtn").textContent = state.activeSeat ? "Pehle current seat release karo" : `Scan QR & check in (${sel.id})`;
-}
-
-$("bookBtn").addEventListener("click", () => {
-  const desk = state.desks.find((d) => d.id === state.selectedDeskId);
-  if (!desk || state.activeSeat) return;
-  const fee = state.paidMode ? desk.price : 0;
-  if (fee > 0 && state.wallet < fee) return showToast("Wallet balance kam hai.");
-  if (fee > 0) { state.wallet -= fee; getActiveLibrary().todayEarnings += fee; getActiveLibrary().monthEarnings += fee; }
-  desk.status = "occupied"; desk.student = state.userName;
-  state.activeSeat = { id: desk.id, zone: desk.zone, checkinTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), price: fee };
-  showToast(`Checked in at ${desk.id}!`);
-  switchView("myseat");
-});
-
-$("waitlistBtn").addEventListener("click", () => {
-  state.waitlistJoined = !state.waitlistJoined;
-  $("waitlistText").textContent = state.waitlistJoined ? "Waitlist position: #1" : "Waitlist position: not joined";
+// Desk data
+async function loadDesks() {
+  const data = await api("/api/desks");
+  desks = Array.isArray(data) && data.length ? data : demoDesks();
   renderAll();
-});
-
-function renderMySeat() {
-  const s = state.activeSeat;
-  $("mySeatTitle").textContent = s ? `Active Seat: ${s.id}` : "Abhi koi seat nahi hai";
-  $("mySeatPill").textContent = s ? (state.onBreak ? "On Break" : "Checked In") : "No session";
-  $("sessionDesk").textContent = s ? s.id : "—";
-  $("checkinTime").textContent = s ? s.checkinTime : "—";
-  $("billingText").textContent = s ? (s.price ? `₹${s.price}/hr` : "Free") : "₹0";
-  $("depositText").textContent = state.depositHeld ? "₹20 held" : "Not held";
-  const m = String(Math.floor(state.breakSeconds / 60)).padStart(2, "0");
-  const sec = String(state.breakSeconds % 60).padStart(2, "0");
-  $("breakTime").textContent = `${m}:${sec}`;
-  const code = state.relayCode || (s ? `${s.id}-RELAY` : "----");
-  $("relayLink").textContent = `seatrelay.app/relay/${code}`;
-  $("qrBox").innerHTML = `<svg viewBox="0 0 100 100" style="width:92px;display:block;margin:0 auto 4px"><rect width="100" height="100" fill="#fff"/><rect x="10" y="10" width="24" height="24" fill="#071318"/><rect x="66" y="10" width="24" height="24" fill="#071318"/><rect x="10" y="66" width="24" height="24" fill="#071318"/><rect x="44" y="44" width="16" height="16" fill="#10b981"/></svg><b>${code}</b>`;
 }
 
-$("breakBtn").addEventListener("click", () => {
-  if (!state.activeSeat) return showToast("Pehle seat par check-in karein.");
-  state.onBreak = true;
-  const d = state.desks.find((x) => x.id === state.activeSeat.id);
-  if (d) d.status = "break";
-  clearInterval(state.breakInterval);
-  state.breakInterval = setInterval(() => {
-    state.breakSeconds = Math.max(0, state.breakSeconds - 1);
-    renderMySeat();
-    if (state.breakSeconds === 0) releaseSeat(true);
-  }, 1000);
-  renderAll();
-  showToast("20-min Break Mode started.");
-});
-
-$("resumeBtn").addEventListener("click", () => {
-  if (!state.activeSeat) return;
-  state.onBreak = false; state.breakSeconds = 20 * 60; clearInterval(state.breakInterval);
-  const d = state.desks.find((x) => x.id === state.activeSeat.id);
-  if (d) d.status = "occupied";
-  renderAll();
-});
-
-$("skipBreakBtn").addEventListener("click", () => { if (state.activeSeat) releaseSeat(true); });
-$("endBtn").addEventListener("click", () => { if (state.activeSeat) releaseSeat(false); });
-
-$("releaseBtn").addEventListener("click", () => {
-  if (!state.activeSeat) return showToast("No active seat to relay.");
-  const id = state.activeSeat.id; clearInterval(state.breakInterval);
-  const d = state.desks.find((x) => x.id === id);
-  if (d) { d.status = "relay"; d.student = "Relay Queue"; }
-  state.relayCode = `${id}-${Math.floor(100 + Math.random() * 900)}`;
-  state.credits += 10; state.activeSeat = null; state.onBreak = false;
-  renderAll();
-  showToast(`Relay QR generated for ${id}! +10 credits.`);
-});
-
-function releaseSeat(auto) {
-  const id = state.activeSeat.id; clearInterval(state.breakInterval);
-  const d = state.desks.find((x) => x.id === id);
-  if (d) { d.status = "free"; d.student = "—"; }
-  if (auto) state.autoReleasedCount += 1;
-  state.activeSeat = null; state.onBreak = false; state.breakSeconds = 20 * 60;
-  renderAll();
-  showToast(auto ? `Break expired: ${id} released.` : `Seat ${id} released.`);
+function statusLabel(status) {
+  return { free: "Free", occupied: "Occupied", break: "On Break", relay: "Relay Available" }[status] || status;
 }
 
-$("copyRelayBtn").addEventListener("click", () => {
-  const text = $("relayLink").textContent;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).catch(() => {});
-  }
-  showToast("Relay link copied.");
-});
-$("claimRelayBtn").addEventListener("click", () => {
-  if (!state.relayCode) return;
-  const d = state.desks.find((x) => x.id === state.relayCode.split("-")[0]);
-  if (d) { d.status = "occupied"; d.student = "Next Student"; }
-  state.relayCode = null; renderAll(); showToast("Next student claimed seat!");
-});
-
-/* Wallet & Assistant */
-document.querySelectorAll("[data-add-money]").forEach((b) => b.addEventListener("click", () => { state.wallet += Number(b.dataset.addMoney); renderWallet(); showToast("Wallet updated."); }));
-$("payHourBtn").addEventListener("click", () => { if (state.wallet >= 20) { state.wallet -= 20; renderWallet(); showToast("Paid ₹20."); } });
-$("depositBtn").addEventListener("click", () => { state.depositHeld = !state.depositHeld; renderWallet(); });
-function renderWallet() {
-  $("walletBalance").textContent = `₹${state.wallet}`;
-  $("walletDeposit").textContent = state.depositHeld ? "₹20 held" : "₹0 held";
-  $("walletCredits").textContent = `${state.credits} credits`;
+function seatButton(desk) {
+  const b = document.createElement("button");
+  b.className = "seat " + desk.status + (myDesk === desk.id ? " mine" : "");
+  b.textContent = "D-" + String(desk.id).padStart(2, "0");
+  b.title = desk.name + " - " + statusLabel(desk.status);
+  b.disabled = desk.status !== "free" && desk.id !== myDesk;
+  b.onclick = () => selectDesk(desk.id);
+  return b;
 }
-
-document.querySelectorAll(".quick-btn").forEach((b) => b.addEventListener("click", () => replyAsst(b.dataset.question)));
-$("chatSendBtn").addEventListener("click", () => { const q = $("chatInput").value.trim(); if (q) { $("chatInput").value = ""; replyAsst(q); } });
-function replyAsst(q) {
-  const box = $("chatBox");
-  box.innerHTML += `<div class="msg user">${q}</div>`;
-  const free = state.desks.filter((d) => d.status === "free").length;
-  box.innerHTML += `<div class="msg bot">Abhi <b>${free} desks free</b> hain. Break mode 20 min ka hai aur Relay se +10 credits milte hain.</div>`;
-  box.scrollTop = box.scrollHeight;
-}
-
-/* Librarian */
-document.querySelectorAll(".mode-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.paidMode = btn.dataset.mode === "paid";
-    renderAll();
-    showToast(state.paidMode ? "Paid mode enabled." : "Free mode enabled.");
-  });
-});
-
-function renderLibrarySelect() {
-  $("librarySwitcher").innerHTML = state.libraries.map((l) => `<option value="${l.id}" ${l.id === state.activeLibId ? "selected" : ""}>${l.name}</option>`).join("");
-}
-function switchLibrary(id) { state.activeLibId = id; initDesks(); renderLibrarySelect(); renderAll(); }
-function handleAddLibrary(e) {
-  e.preventDefault();
-  const name = $("newLibName").value.trim(), loc = $("newLibLocation").value.trim(), rate = Number($("newLibRate").value) || 20;
-  const nl = { id: `lib-${Date.now()}`, name, location: loc, podRate: rate, todayEarnings: 0, monthEarnings: 0 };
-  state.libraries.push(nl); state.activeLibId = nl.id;
-  $("newLibName").value = ""; $("newLibLocation").value = "";
-  initDesks(); renderLibrarySelect(); renderAll(); showToast(`Added "${name}"!`);
-}
-
-function renderOwner() {
-  const lib = getActiveLibrary();
-  const busy = state.desks.filter((d) => d.status !== "free").length;
-  $("ownerOccupancy").textContent = `${Math.round((busy / state.desks.length) * 100)}%`;
-  $("ownerOccupancyText").textContent = `${busy} of ${state.desks.length} busy`;
-  $("ownerEarnings").textContent = `₹${lib.todayEarnings.toLocaleString()}`;
-  $("ownerMonthEarnings").textContent = `Monthly: ₹${lib.monthEarnings.toLocaleString()}`;
-  $("ownerReleased").textContent = state.autoReleasedCount;
-  $("ownerLibCount").textContent = state.libraries.length;
-  $("peakBars").innerHTML = [40, 75, 95, 82, 64].map((v, i) => `<div class="bar-col"><small>${v}%</small><div class="bar-fill" style="height:${v}%"></div><span>${9 + i * 2}h</span></div>`).join("");
-  $("registeredLibrariesList").innerHTML = state.libraries.map((l) => `<div class="history-row"><div><b>${l.name}</b><div class="muted">${l.location} · ₹${l.podRate}/hr</div></div><b class="green-text">₹${l.monthEarnings.toLocaleString()}/mo</b></div>`).join("");
-  $("ownerRows").innerHTML = state.desks.map((d) => `<tr><td><b>${d.id}</b></td><td>${d.zone}</td><td><span class="pill">${d.status.toUpperCase()}</span></td><td>${d.student}</td><td>${d.status !== "free" ? `<button type="button" class="soft-btn small" onclick="forceFree('${d.id}')">Force free</button>` : "—"}</td></tr>`).join("");
-}
-function forceFree(id) { const d = state.desks.find((x) => x.id === id); if (d) { d.status = "free"; d.student = "—"; } renderAll(); }
 
 function renderAll() {
-  renderFloor(); renderMySeat(); updateFocusUI(); renderWallet(); renderOwner();
-  $("assistantFree").textContent = `${state.desks.filter((d) => d.status === "free").length} seats`;
-  $("assistantRelay").textContent = `${state.desks.filter((d) => d.status === "relay").length} seats`;
-  $("assistantWaitlist").textContent = state.waitlistJoined ? "#1 in queue" : "Not joined";
+  const mini = $("miniSeats"); mini.innerHTML = "";
+  const grid = $("seatGrid"); grid.innerHTML = "";
+  desks.forEach(d => { mini.appendChild(seatButton(d)); grid.appendChild(seatButton(d)); });
+  $("freeCount").textContent = desks.filter(d => d.status === "free").length;
+  $("occupiedCount").textContent = desks.filter(d => d.status === "occupied").length;
+  $("breakCount").textContent = desks.filter(d => d.status === "break").length;
+  $("relayCount").textContent = desks.filter(d => d.status === "relay").length;
+  renderSession();
+  renderOwnerTable();
 }
 
-function showToast(msg) {
-  const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2500);
+function selectDesk(id) {
+  selected = id;
+  const desk = desks.find(d => d.id === id);
+  $("detailIcon").textContent = "D-" + String(id).padStart(2, "0");
+  $("detailTitle").textContent = desk.name;
+  $("detailText").textContent = desk.status === "free" ? "Free desk. Book it and scan the desk QR to check in." : "This desk is " + statusLabel(desk.status).toLowerCase() + ".";
+  $("detailStatus").textContent = statusLabel(desk.status);
+  $("detailStudent").textContent = desk.student || "-";
+  $("detailPrice").textContent = settings.mode === "paid" ? "Rs " + settings.price_per_hour + " / hour" : "Free, Rs " + settings.deposit + " refundable deposit";
+  const btn = $("bookBtn");
+  btn.disabled = desk.status !== "free" || myDesk !== null;
+  btn.textContent = myDesk !== null ? "You already have a seat" : desk.status === "free" ? "Book " + desk.name : "Not available";
 }
 
-initDesks();
-renderLibrarySelect(); 
+async function bookSelected() {
+  if (!selected) return;
+  const data = await api("/api/desks/" + selected + "/book", "POST", { student: userName });
+  if (data && !data.ok) { toast(data.message); return; }
+  if (!data) {
+    const desk = desks.find(d => d.id === selected);
+    desk.status = "occupied"; desk.student = userName;
+  }
+  myDesk = selected;
+  toast("Desk booked. Scan the desk QR to check in.");
+  if (backendOn) await loadDesks(); else renderAll();
+  showPage("pass");
+}
+
+function renderSession() {
+  const desk = desks.find(d => d.id === myDesk);
+  if (!desk) {
+    $("sessionBadge").textContent = "No seat yet";
+    $("sessionSeatIcon").textContent = "-";
+    $("sessionSeatText").textContent = "No seat booked";
+    $("sessionSeatSub").textContent = "Pick a free desk to start.";
+    return;
+  }
+  $("sessionBadge").textContent = statusLabel(desk.status);
+  $("sessionSeatIcon").textContent = "D-" + String(desk.id).padStart(2, "0");
+  $("sessionSeatText").textContent = desk.name + " - " + userName;
+  $("sessionSeatSub").textContent = desk.status === "break" ? "On break, seat held for 20 minutes." : "Checked in and studying.";
+}
+
+async function startBreak() {
+  if (!myDesk) { toast("Book a seat first"); return; }
+  const data = await api("/api/desks/" + myDesk + "/break-start", "POST");
+  if (data && !data.ok) { toast(data.message); return; }
+  if (!data) desks.find(d => d.id === myDesk).status = "break";
+  const back = new Date(Date.now() + 20 * 60000);
+  $("breakInfo").textContent = "Break started. Back by " + back.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".";
+  toast("20 minute break started");
+  if (backendOn) await loadDesks(); else renderAll();
+}
+
+async function resumeSeat() {
+  if (!myDesk) { toast("Book a seat first"); return; }
+  const data = await api("/api/desks/" + myDesk + "/resume", "POST");
+  if (data && !data.ok) { toast(data.message); return; }
+  if (!data) desks.find(d => d.id === myDesk).status = "occupied";
+  $("breakInfo").textContent = "";
+  toast("Welcome back");
+  if (backendOn) await loadDesks(); else renderAll();
+}
+
+async function releaseSeat() {
+  if (!myDesk) { toast("No seat to release"); return; }
+  await api("/api/desks/" + myDesk + "/release", "POST");
+  if (!backendOn) { const d = desks.find(x => x.id === myDesk); d.status = "free"; d.student = null; }
+  myDesk = null;
+  toast("Seat released. Billing stopped.");
+  if (backendOn) await loadDesks(); else renderAll();
+}
+
+// Relay hand-off
+let lastToken = "";
+async function createRelay() {
+  if (!myDesk) { toast("Book a seat first, then relay it"); return; }
+  const data = await api("/api/desks/" + myDesk + "/relay", "POST");
+  if (data && !data.ok) { toast(data.message); return; }
+  lastToken = data ? data.token : "relay-" + myDesk + "-demo";
+  if (!data) desks.find(d => d.id === myDesk).status = "relay";
+  $("relayBox").classList.remove("hidden");
+  $("relayToken").textContent = lastToken;
+  $("relayLink").textContent = "seatrelay.app/relay/" + lastToken;
+  $("claimToken").value = lastToken;
+  drawQr($("relayQr"), lastToken);
+  toast("Relay pass ready for next student");
+  if (backendOn) await loadDesks(); else renderAll();
+}
+
+function copyRelay() {
+  const text = "seatrelay.app/relay/" + lastToken;
+  if (navigator.clipboard) navigator.clipboard.writeText(text);
+  toast("Relay link copied");
+}
+
+async function claimRelay() {
+  const token = $("claimToken").value.trim();
+  const name = $("claimName").value.trim() || userName;
+  if (!token) { toast("Enter relay token"); return; }
+  const data = await api("/api/relay/" + token + "/claim", "POST", { student: name });
+  if (data && !data.ok) { toast(data.message); return; }
+  if (data && data.desk) {
+    myDesk = data.desk.id;
+  } else {
+    const desk = desks.find(d => d.status === "relay") || desks[0];
+    desk.status = "occupied"; desk.student = name; myDesk = desk.id;
+  }
+  userName = name;
+  toast("Seat relayed to " + name);
+  if (backendOn) await loadDesks(); else renderAll();
+  showPage("dashboard");
+}
+
+// Waitlist
+async function joinWaitlist() {
+  const name = $("waitName").value.trim() || userName;
+  const data = await api("/api/waitlist", "POST", { student: name });
+  if (data && !data.ok) { toast(data.message); }
+  if (!waitlist.includes(name)) waitlist.push(name);
+  const pos = data && data.position ? data.position : waitlist.indexOf(name) + 1;
+  $("waitInfo").textContent = name + " is at position " + pos + ". We will notify when a seat frees.";
+  renderWaitlist();
+  toast("Added to waitlist");
+}
+
+function renderWaitlist() {
+  const list = $("waitList");
+  list.innerHTML = "";
+  if (!waitlist.length) { list.innerHTML = "<li class='muted'>Queue is empty</li>"; return; }
+  waitlist.forEach(name => { const li = document.createElement("li"); li.textContent = name; list.appendChild(li); });
+}
+
+// Wallet, test mode
+async function loadWallet() {
+  const data = await api("/api/wallet/" + encodeURIComponent(userName));
+  if (data && typeof data.balance === "number") wallet = data.balance;
+  $("walletBalance").textContent = "Rs " + wallet;
+  $("walletMode").textContent = settings.mode === "paid" ? "Paid mode: Rs " + settings.price_per_hour + " per hour" : "Free mode: Rs " + settings.deposit + " refundable deposit";
+}
+
+async function topupWallet() {
+  const data = await api("/api/wallet/" + encodeURIComponent(userName) + "/topup", "POST", { student: userName });
+  wallet = data && typeof data.balance === "number" ? data.balance : wallet + 100;
+  $("walletBalance").textContent = "Rs " + wallet;
+  toast("Rs 100 test money added");
+}
+
+// Owner dashboard and settings
+async function loadOwner() {
+  const dash = await api("/api/owner/dashboard");
+  const set = await api("/api/owner/settings");
+  if (set && set.mode) settings = set;
+  $("ownTotal").textContent = dash ? dash.total_desks : desks.length;
+  $("ownOccupied").textContent = dash ? dash.occupied : desks.filter(d => d.status === "occupied").length;
+  $("ownBreak").textContent = dash ? dash.on_break : desks.filter(d => d.status === "break").length;
+  $("ownWait").textContent = dash ? dash.waitlist_count : waitlist.length;
+  $("ownerSettingsText").textContent = (settings.mode === "paid" ? "Paid" : "Free") + " mode, Rs " + settings.price_per_hour + " per hour, Rs " + settings.deposit + " deposit.";
+  renderOwnerTable();
+}
+
+function renderOwnerTable() {
+  const box = $("ownerTable");
+  if (!box) return;
+  box.innerHTML = "";
+  desks.forEach(d => {
+    const row = document.createElement("div");
+    row.innerHTML = "<span>" + d.name + "</span><b>" + statusLabel(d.status) + (d.student ? " - " + d.student : "") + "</b>";
+    box.appendChild(row);
+  });
+}
+
+async function setMode(mode) {
+  const data = await api("/api/owner/settings/mode/" + mode, "POST");
+  if (data && data.settings) settings = data.settings; else settings.mode = mode;
+  toast(mode === "paid" ? "Paid mode on" : "Free mode on");
+  loadOwner(); loadWallet();
+}
+
+// QR pass, simple pattern from text
+function drawQr(box, text) {
+  box.innerHTML = "";
+  let seed = 0;
+  for (const c of text) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = 0; i < 81; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const cell = document.createElement("i");
+    if (seed % 3 === 0) cell.className = "off";
+    box.appendChild(cell);
+  }
+}
+
+function renderPass() {
+  const desk = desks.find(d => d.id === myDesk);
+  $("passSeat").textContent = desk ? desk.name + " - " + userName : "No active booking";
+  $("passText").textContent = desk ? "Show this pass, or scan the printed desk QR to check in." : "Book a seat first, your pass appears here.";
+  $("passCaption").textContent = desk ? "SEATRELAY PASS - DESK " + desk.id : "SEATRELAY PASS";
+  drawQr($("passQr"), desk ? "desk-" + desk.id + "-" + userName : "seatrelay");
+}
+
+function checkIn() {
+  if (!myDesk) { toast("Book a seat first"); return; }
+  toast("Checked in at Desk " + myDesk);
+  showPage("dashboard");
+}
+
+// Focus tracker, saved in browser
+let focusMins = 25, focusLeft = 25 * 60, focusTimer = null;
+function setFocus(mins) {
+  focusMins = mins; focusLeft = mins * 60;
+  $("focusLabel").textContent = mins + " min goal";
+  drawFocus();
+}
+function drawFocus() {
+  const m = String(Math.floor(focusLeft / 60)).padStart(2, "0");
+  const s = String(focusLeft % 60).padStart(2, "0");
+  $("focusClock").textContent = m + ":" + s;
+}
+function toggleFocus() {
+  if (focusTimer) {
+    clearInterval(focusTimer); focusTimer = null;
+    $("focusBtn").textContent = "Resume focus";
+    return;
+  }
+  $("focusBtn").textContent = "Pause";
+  focusTimer = setInterval(() => {
+    focusLeft--;
+    drawFocus();
+    if (focusLeft <= 0) {
+      clearInterval(focusTimer); focusTimer = null;
+      const done = Number(localStorage.getItem("seatrelay_study_mins") || 0) + focusMins;
+      localStorage.setItem("seatrelay_study_mins", done);
+      $("studyStats").textContent = "Studied today: " + done + " min";
+      $("focusBtn").textContent = "Start focus";
+      toast("Focus session complete");
+    }
+  }, 1000);
+}
+function resetFocus() {
+  clearInterval(focusTimer); focusTimer = null;
+  focusLeft = focusMins * 60;
+  $("focusBtn").textContent = "Start focus";
+  drawFocus();
+}
+
+// Seat Assistant, answers from live data
+function addChat(text, mine) {
+  const div = document.createElement("div");
+  div.className = "chat-msg" + (mine ? " me" : "");
+  div.textContent = text;
+  $("chatBox").appendChild(div);
+}
+function askAssistant(q) {
+  addChat(q, true);
+  const free = desks.filter(d => d.status === "free");
+  const relay = desks.filter(d => d.status === "relay");
+  let ans = "Ask me about free seats, relay seats, price or waitlist.";
+  if (q.includes("free")) ans = free.length ? free.length + " seats are free: " + free.map(d => d.name).join(", ") + "." : "No free seat right now. Join the waitlist.";
+  else if (q.includes("relay")) ans = relay.length ? relay.length + " relay seat available: " + relay.map(d => d.name).join(", ") + ". Claim it from Seat Relay page." : "No relay seat right now.";
+  else if (q.includes("price")) ans = settings.mode === "paid" ? "Paid mode is Rs " + settings.price_per_hour + " per hour. Billing stops on release or relay." : "Free mode is Rs 0 with refundable Rs " + settings.deposit + " deposit.";
+  else if (q.includes("wait")) ans = waitlist.length ? waitlist.length + " students are waiting." : "Waitlist is empty right now.";
+  setTimeout(() => addChat(ans, false), 250);
+}
+function sendChat() {
+  const q = $("chatInput").value.trim().toLowerCase();
+  if (!q) return;
+  $("chatInput").value = "";
+  askAssistant(q);
+}
+
+// Start in demo state so page never looks empty
+desks = demoDesks();
 renderAll();
+renderWaitlist();
+drawFocus();
+$("studyStats").textContent = "Studied today: " + Number(localStorage.getItem("seatrelay_study_mins") || 0) + " min";

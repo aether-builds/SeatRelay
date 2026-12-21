@@ -1,483 +1,252 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SeatRelay — Scan. Sit. Relay.</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%23071318'/%3E%3Cpath d='M32 12a20 20 0 1 1-17.3 10' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 14v10h10' fill='none' stroke='%2310b981' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='23' y='26' width='18' height='12' rx='4' fill='url(%23g)'/%3E%3Cpath d='M25 42h14' stroke='%2306b6d4' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SeatRelay - Smart Library Seat Relay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg-shape shape-one"></div>
-  <div class="bg-shape shape-two"></div>
-  <div class="bg-shape shape-three"></div>
+<div class="ambient-bg"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
 
-  <div class="app auth-locked" id="appRoot">
-    <!-- Sidebar (Full on Desktop, Compact Rail on Tablet) -->
-    <aside class="sidebar glass">
-      <div class="brand">
-        <div class="logo" aria-hidden="true">
-          <svg viewBox="0 0 48 48" fill="none">
-            <path d="M24 7C33.3888 7 41 14.6112 41 24C41 33.3888 33.3888 41 24 41C16.95 41 10.903 36.707 8.32 30.6" stroke="#10b981" stroke-width="3.6" stroke-linecap="round"/>
-            <path d="M9 12V19.5H16.5" stroke="#10b981" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="17" y="18" width="14" height="10" rx="3" fill="#06b6d4"/>
-          </svg>
-        </div>
-        <div>
-          <h1>SeatRelay</h1>
-          <p>Scan. Sit. Relay.</p>
-        </div>
+<!-- Login screen -->
+<section id="loginScreen" class="login-wrap">
+  <div class="login-card glass-panel">
+    <div class="brand-mark big">S</div>
+    <h1>SeatRelay</h1>
+    <p class="tagline">Scan. Sit. Relay.</p>
+    <p class="muted">Smart library seat relay for students and reading room owners.</p>
+    <div class="role-row">
+      <button id="roleStudent" class="role-btn active" onclick="pickRole('student')">Student</button>
+      <button id="roleOwner" class="role-btn" onclick="pickRole('owner')">Owner</button>
+    </div>
+    <label>Full name</label>
+    <input id="loginName" type="text" value="Surya Pratap Singh">
+    <label>Email</label>
+    <input id="loginEmail" type="email" placeholder="you@example.com">
+    <button class="btn wide" onclick="enterApp()">Continue to SeatRelay</button>
+    <p class="small muted">Demo login for hackathon build. Team AETHER.</p>
+  </div>
+</section>
+
+<!-- Main app -->
+<div id="appScreen" class="app hidden">
+  <aside class="sidebar glass-panel">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div class="brand-name">SeatRelay<small>SMART STUDY INFRASTRUCTURE</small></div>
+    </div>
+    <nav class="nav">
+      <button data-page="dashboard" class="active" onclick="showPage('dashboard')"><span>Dashboard</span></button>
+      <button data-page="seats" onclick="showPage('seats')"><span>Find a seat</span></button>
+      <button data-page="relay" onclick="showPage('relay')"><span>Seat Relay</span></button>
+      <button data-page="waitlist" onclick="showPage('waitlist')"><span>Waitlist</span></button>
+      <button data-page="wallet" onclick="showPage('wallet')"><span>Wallet</span></button>
+      <button data-page="pass" onclick="showPage('pass')"><span>QR access pass</span></button>
+      <button data-page="focus" onclick="showPage('focus')"><span>Focus tracker</span></button>
+      <button data-page="assistant" onclick="showPage('assistant')"><span>Seat Assistant</span></button>
+      <button data-page="owner" onclick="showPage('owner')"><span>Owner dashboard</span></button>
+      <button data-page="settings" onclick="showPage('settings')"><span>Settings</span></button>
+    </nav>
+    <div class="side-user">
+      <div class="avatar" id="sideAvatar">S</div>
+      <div><b id="sideUserName">Surya Pratap Singh</b><small id="sideUserRole">Student account</small></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar glass-panel">
+      <div class="crumb">SeatRelay <span>/</span> <b id="crumb">Dashboard</b></div>
+      <div class="top-actions">
+        <span id="backendBadge" class="badge">Demo mode</span>
+        <button class="btn outline small-btn" id="themeBtn" onclick="toggleTheme()">Dark mode</button>
+        <div class="avatar" id="topAvatar">S</div>
       </div>
+    </header>
 
-      <div id="studentMenuGroup">
-        <p class="menu-title">STUDENT</p>
-        <button class="nav-btn active" data-view="home" title="Home"><span class="ico">⌂</span><span>Home</span></button>
-        <button class="nav-btn" data-view="floor" title="Live Floor Map"><span class="ico">▦</span><span>Live Floor Map</span></button>
-        <button class="nav-btn" data-view="myseat" title="My Seat"><span class="ico">◷</span><span>My Seat</span></button>
-        <button class="nav-btn" data-view="focus" id="sideFocusBtn" title="Focus Mode">
-          <span class="ico">◉</span><span>Focus Mode</span><span class="nav-pill" id="sideFocusPill">OFF</span>
-        </button>
-        <button class="nav-btn" data-view="wallet" title="Wallet"><span class="ico">₹</span><span>Wallet</span></button>
-        <button class="nav-btn" data-view="assistant" title="Seat Assistant"><span class="ico">✦</span><span>Seat Assistant</span></button>
-      </div>
-
-      <!-- Hidden by default; only visible when logged in as Librarian (role === 'owner') -->
-      <div id="librarianMenuGroup" class="hidden">
-        <p class="menu-title">LIBRARIAN / OWNER</p>
-        <button class="nav-btn" data-view="owner" title="Librarian Dashboard"><span class="ico">▤</span><span>Librarian Console</span></button>
-      </div>
-
-      <p class="menu-title">HELP &amp; PREFERENCES</p>
-      <button class="nav-btn" data-view="qna" title="Q&A & Help"><span class="ico">?</span><span>Q&amp;A &amp; Help</span></button>
-      <button class="nav-btn" data-view="settings" title="Settings"><span class="ico">⚙</span><span>Settings</span></button>
-
-      <div class="side-card">
-        <p class="small-label">TEAM AETHER</p>
-        <strong>Two minds, no compromise.</strong>
-        <p>Afeefa · Surya</p>
-      </div>
-
-      <div class="profile">
-        <div class="avatar" id="sideAvatar">A</div>
-        <div>
-          <strong id="sideName">Afeefa Zareen Khan</strong>
-          <p id="sideRole">Student account</p>
+    <div class="content">
+      <!-- Dashboard -->
+      <section id="page-dashboard" class="page">
+        <div class="heading">
+          <div><div class="eyebrow">TODAY</div><h1 id="greeting">Good evening, Surya</h1><p class="muted">Reserve a desk, take an honest break, relay your seat to the next student.</p></div>
+          <button class="btn" onclick="showPage('seats')">Find a seat</button>
         </div>
-      </div>
-    </aside>
-
-    <!-- Main Viewport -->
-    <main class="main">
-      <header class="topbar glass">
-        <div>
-          <p class="small-label" id="topVenueLabel">SMART LIBRARY · CENTRAL CAMPUS HALL</p>
-          <h2 id="pageTitle">Good evening, Afeefa</h2>
+        <div class="grid stats">
+          <div class="card glass-panel"><span>Free seats</span><strong id="freeCount">0</strong><small>Ready to sit</small></div>
+          <div class="card glass-panel"><span>Occupied</span><strong id="occupiedCount">0</strong><small>Students studying</small></div>
+          <div class="card glass-panel"><span>On break</span><strong id="breakCount">0</strong><small>Back within 20 minutes</small></div>
+          <div class="card glass-panel"><span>Relay available</span><strong id="relayCount">0</strong><small>Waiting for next student</small></div>
         </div>
-        <div class="top-actions">
-          <button type="button" class="focus-pill-btn" id="topFocusBtn" onclick="openFocusDrawer()">◉ Focus: 25:00</button>
-          <select id="librarySwitcher" class="lib-select" onchange="switchLibrary(this.value)" aria-label="Select library branch"></select>
-          <span class="live-pill" id="modePill"><i></i><span id="backendText">Live workspace</span></span>
-          <button type="button" class="round-btn" id="themeBtn" title="Light / Dark glass mode">◐</button>
-          <button type="button" class="round-btn" id="logoutBtn" title="Switch account / Logout">↪</button>
-        </div>
-      </header>
-
-      <!-- VIEW 0: TWO-COLUMN GLASSMORPHISM LOGIN & SEPARATE DEMO MODE -->
-      <section class="view active" id="view-login">
-        <div class="login-wrap">
-          <div class="login-card glass">
-            <div class="logo big-logo" aria-hidden="true">
-              <svg viewBox="0 0 48 48" fill="none">
-                <path d="M24 7C33.3888 7 41 14.6112 41 24C41 33.3888 33.3888 41 24 41C16.95 41 10.903 36.707 8.32 30.6" stroke="#10b981" stroke-width="3.6" stroke-linecap="round"/>
-                <path d="M9 12V19.5H16.5" stroke="#10b981" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-                <rect x="17" y="18" width="14" height="10" rx="3" fill="#06b6d4"/>
-              </svg>
-            </div>
-            <h2>Welcome to SeatRelay</h2>
-            <p class="muted">Har desk ko live digital identity. Scan karo, baitho, aur jaate time seat relay kar do.</p>
-
-            <div class="role-row">
-              <button type="button" class="role-btn active" data-role="student">🎓<strong>Student</strong><small>Seat dhundho, focus &amp; relay</small></button>
-              <button type="button" class="role-btn" data-role="owner">🏛<strong>Librarian</strong><small>Library add &amp; earnings</small></button>
-            </div>
-
-            <label for="nameInput">Full name</label>
-            <input id="nameInput" type="text" value="Afeefa Zareen Khan">
-            <label for="emailInput">Email</label>
-            <input id="emailInput" type="email" value="afeefa0907@gmail.com">
-            <label for="passInput">Password</label>
-            <input id="passInput" type="password" value="12345678">
-
-            <button type="button" class="main-btn full" id="loginBtn">Continue to SeatRelay →</button>
-            <p class="tiny-note" id="loginNote">Sign in with your role above, or launch the separate Demo Mode sandbox on the right.</p>
+        <div class="grid two">
+          <div class="card glass-panel">
+            <div class="card-head"><h3>Live seat availability</h3><button class="btn light small-btn" onclick="showPage('seats')">Floor map</button></div>
+            <div id="miniSeats" class="seat-grid mini"></div>
+            <div class="legend"><span><i class="dot free"></i>Free</span><span><i class="dot occupied"></i>Occupied</span><span><i class="dot break"></i>On Break</span><span><i class="dot relay"></i>Relay Available</span></div>
           </div>
-
-          <div class="login-side glass">
-            <div>
-              <p class="small-label">KYUN SEATRELAY?</p>
-              <h3>Seat khaali hai ya bag rakha hai — ab guess nahi karna padega.</h3>
-              <div class="mini-point"><b>01</b><span>Desk QR scan karke instant check-in</span></div>
-              <div class="mini-point"><b>02</b><span>20 minute Break Mode, back-by time sabko dikhega</span></div>
-              <div class="mini-point"><b>03</b><span>Jaate time Seat Relay QR se seat next student ko</span></div>
-              <div class="mini-point"><b>04</b><span>Focus Mode accessible on phone, tablet &amp; desktop</span></div>
+          <div class="card glass-panel">
+            <div class="card-head"><h3>Your session</h3><span id="sessionBadge" class="badge">No seat yet</span></div>
+            <div class="session-box"><div class="seat-icon" id="sessionSeatIcon">-</div><div><b id="sessionSeatText">No seat booked</b><p id="sessionSeatSub" class="muted">Pick a free desk to start.</p></div></div>
+            <div class="btn-row">
+              <button class="btn light" onclick="startBreak()">20 min break</button>
+              <button class="btn light" onclick="resumeSeat()">I am back</button>
+              <button class="btn indigo" onclick="showPage('relay')">Relay seat</button>
+              <button class="btn outline" onclick="releaseSeat()">Release</button>
             </div>
-
-            <div class="demo-box">
-              <span class="small-label gold">SEPARATE DEMO MODE</span>
-              <h4>Explore Pre-Loaded Sandbox</h4>
-              <p>Test pre-filled study sessions, active desk relays, and librarian branch earnings without signing up.</p>
-              <div class="btn-row">
-                <button type="button" class="main-btn small" onclick="launchDemoMode('student')">Student Demo →</button>
-                <button type="button" class="soft-btn small" onclick="launchDemoMode('owner')">Librarian Demo →</button>
-              </div>
-            </div>
+            <p id="breakInfo" class="muted small"></p>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 1: STUDENT HOME -->
-      <section class="view" id="view-home">
-        <div class="hero glass">
-          <div>
-            <p class="small-label gold">LIVE SEAT TRUTH</p>
-            <h2>Bag-blocked seat ka<br>time khatam.</h2>
-            <p>Floor map par dekho kaunsi seat free hai, Focus Mode start karo, ya seat relay kar do.</p>
-            <div class="hero-btns">
-              <button type="button" class="main-btn" data-go="floor">Find a seat →</button>
-              <button type="button" class="soft-btn" data-go="focus">◉ Open Focus Mode</button>
-            </div>
+      <!-- Seats -->
+      <section id="page-seats" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">SPACE FINDER</div><h1>Find your study seat</h1><p class="muted">12 demo desks. Scan the desk QR in the real library, or tap a free desk here.</p></div><button class="btn outline" onclick="loadDesks()">Refresh</button></div>
+        <div class="grid floor">
+          <div class="card glass-panel">
+            <div class="card-head"><h3>Main library floor map</h3><span class="muted small">Live states</span></div>
+            <div id="seatGrid" class="seat-grid"></div>
+            <div class="legend"><span><i class="dot free"></i>Free</span><span><i class="dot occupied"></i>Occupied</span><span><i class="dot break"></i>On Break</span><span><i class="dot relay"></i>Relay Available</span></div>
           </div>
-          <div class="hero-seat">
-            <span>RELAY READY</span>
-            <strong id="heroRelaySeat">A-04</strong>
-            <p>Next student scan karke turant baith sakta hai</p>
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat glass"><span>Free seats</span><strong id="freeCount">0</strong><p>Abhi baith sakte ho</p></div>
-          <div class="stat glass"><span>Occupied</span><strong id="occupiedCount">0</strong><p>Students padh rahe hain</p></div>
-          <div class="stat glass"><span>On break</span><strong id="breakCount">0</strong><p>20 min ke andar wapas</p></div>
-          <div class="stat glass"><span>Relay available</span><strong id="relayCount">0</strong><p>Hand-off ke liye ready</p></div>
-        </div>
-
-        <div class="two-grid">
-          <div class="card glass">
-            <div class="card-head">
-              <div><h3>Live seat availability</h3><p class="muted" id="homeFloorSub">15 desks · har state live</p></div>
-              <button type="button" class="soft-btn small" data-go="floor">Floor map →</button>
-            </div>
-            <div class="mini-seats" id="miniSeats"></div>
-            <div class="legend">
-              <span><i class="dot free-dot"></i>Free</span>
-              <span><i class="dot occupied-dot"></i>Occupied</span>
-              <span><i class="dot break-dot"></i>On Break</span>
-              <span><i class="dot relay-dot"></i>Relay</span>
-            </div>
-          </div>
-
-          <div class="card glass">
-            <div class="card-head">
-              <div><h3>Focus timer</h3><p class="muted">Synced across phone, tablet &amp; web</p></div>
-              <span class="pill" id="focusState">Ready</span>
-            </div>
-            <div class="timer-ring"><strong id="focusTime">25:00</strong><span>focus time</span></div>
-            <div class="btn-row center">
-              <button type="button" class="main-btn small" id="homeFocusToggleBtn" onclick="toggleFocusRun()">Start</button>
-              <button type="button" class="soft-btn small" onclick="resetFocus()">Reset</button>
-              <button type="button" class="soft-btn small" data-go="focus">Full screen</button>
-            </div>
-            <div class="study-stats">
-              <div><span>Today</span><strong id="todayStudy">1h 45m</strong></div>
-              <div><span>Sessions</span><strong id="sessionCount">4</strong></div>
-              <div><span>Relay credits</span><strong id="creditCount">30</strong></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- VIEW 2: DEDICATED FOCUS MODE SCREEN -->
-      <section class="view" id="view-focus">
-        <div class="section-head">
-          <div>
-            <p class="small-label emerald">DEEP STUDY · ALL DEVICES</p>
-            <h2>Focus Mode</h2>
-            <p class="muted">Silences non-critical alerts and logs completed study minutes to your profile.</p>
-          </div>
-          <span class="pill" id="focusPageBadge">Ready</span>
-        </div>
-
-        <div class="focus-stage">
-          <div class="card glass" style="text-align:center;padding:28px">
-            <div class="dial-wrap">
-              <svg class="dial-svg" viewBox="0 0 180 180">
-                <circle class="dial-track" cx="90" cy="90" r="76"></circle>
-                <circle class="dial-prog" id="focusDialRing" cx="90" cy="90" r="76" stroke-dasharray="477.52" stroke-dashoffset="0"></circle>
-              </svg>
-              <div class="dial-center">
-                <strong id="focusDialClock">25:00</strong>
-                <span id="focusDialSub">25 MIN GOAL</span>
-              </div>
-            </div>
-
-            <div class="dur-row">
-              <button type="button" class="dur-btn" data-mins="15" onclick="setFocusDuration(15)">15m</button>
-              <button type="button" class="dur-btn active" data-mins="25" onclick="setFocusDuration(25)">25m</button>
-              <button type="button" class="dur-btn" data-mins="45" onclick="setFocusDuration(45)">45m</button>
-              <button type="button" class="dur-btn" data-mins="60" onclick="setFocusDuration(60)">60m</button>
-            </div>
-
-            <div class="btn-row center">
-              <button type="button" class="main-btn" id="focusMainBtn" onclick="toggleFocusRun()">Start Focus</button>
-              <button type="button" class="soft-btn" onclick="saveFocusSession()">End &amp; Save</button>
-              <button type="button" class="soft-btn" onclick="resetFocus()">Reset</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- VIEW 3: LIVE FLOOR MAP -->
-      <section class="view" id="view-floor">
-        <div class="section-head">
-          <div><p class="small-label">LIVE FLOOR MAP</p><h2>Apni seat chuno</h2><p class="muted">Free ya Relay seat par tap karo, phir desk QR scan karke check-in karo.</p></div>
-          <button type="button" class="soft-btn" id="refreshBtn">↻ Refresh</button>
-        </div>
-
-        <div class="filter-row" style="justify-content:flex-start">
-          <button type="button" class="filter-btn active" data-filter="all">All desks</button>
-          <button type="button" class="filter-btn" data-filter="free">Free</button>
-          <button type="button" class="filter-btn" data-filter="break">On Break</button>
-          <button type="button" class="filter-btn" data-filter="relay">Relay</button>
-        </div>
-
-        <div class="floor-layout">
-          <div class="card glass">
-            <div class="zone-head"><strong>Zone A · Quiet Study (Free)</strong><span>Window side</span></div>
-            <div class="desk-grid" id="deskGridA"></div>
-            <div class="zone-head"><strong>Zone B · Collaborative Study (Free)</strong><span>Group wing</span></div>
-            <div class="desk-grid" id="deskGridB"></div>
-            <div class="zone-head"><strong id="zoneCHeading">Zone C · Acoustic Pods (₹20/hr)</strong><span>Soundproof</span></div>
-            <div class="desk-grid" id="deskGridC"></div>
-            <div class="legend">
-              <span><i class="dot free-dot"></i>Free</span>
-              <span><i class="dot occupied-dot"></i>Occupied</span>
-              <span><i class="dot break-dot"></i>On Break</span>
-              <span><i class="dot relay-dot"></i>Relay Available</span>
-            </div>
-          </div>
-
-          <aside class="card glass detail-card">
-            <p class="small-label">SELECTED DESK</p>
-            <div class="big-desk" id="detailDesk">A-01</div>
-            <h3 id="detailTitle">Free seat</h3>
-            <p class="muted" id="detailText">Desk par laga QR scan karke check-in hoga.</p>
-            <div class="detail-line"><span>Library</span><b id="detailLibrary">Central Campus Hall</b></div>
-            <div class="detail-line"><span>Zone</span><b id="detailZone">Quiet Study</b></div>
-            <div class="detail-line"><span>Status</span><b id="detailStatus">Free</b></div>
-            <div class="detail-line"><span>Price</span><b id="detailPrice">Free</b></div>
-            <button type="button" class="main-btn full" id="bookBtn" style="margin-top:12px">Scan desk QR &amp; check in</button>
-            <button type="button" class="soft-btn full" id="waitlistBtn" style="margin-top:8px">Join waitlist</button>
-            <p class="tiny-note" id="waitlistText">Waitlist position: not joined</p>
+          <aside class="card glass-panel detail">
+            <div class="seat-icon large" id="detailIcon">-</div>
+            <h3 id="detailTitle">Select a seat</h3>
+            <p id="detailText" class="muted">Tap a free desk to book it. One student, one seat.</p>
+            <div class="detail-row"><span>Status</span><b id="detailStatus">-</b></div>
+            <div class="detail-row"><span>Student</span><b id="detailStudent">-</b></div>
+            <div class="detail-row"><span>Price</span><b id="detailPrice">Rs 20 / hour in paid mode</b></div>
+            <button class="btn wide" id="bookBtn" onclick="bookSelected()" disabled>Select a free seat</button>
           </aside>
         </div>
       </section>
 
-      <!-- VIEW 4: MY SEAT & RELAY -->
-      <section class="view" id="view-myseat">
-        <div class="section-head">
-          <div><p class="small-label">MY SEAT</p><h2 id="mySeatTitle">Abhi koi seat nahi hai</h2><p class="muted" id="mySeatSub">Floor map se free seat choose karke check-in karo.</p></div>
-          <span class="pill" id="mySeatPill">No session</span>
-        </div>
-
-        <div class="two-grid">
-          <div class="card glass session-card">
-            <div class="session-top">
-              <div class="big-desk" id="sessionDesk">—</div>
-              <div><h3 id="sessionTitle">Seat session</h3><p class="muted" id="sessionText">Check-in ke baad break, release aur relay yahin se hoga.</p></div>
-            </div>
-            <div class="detail-line"><span>Check-in time</span><b id="checkinTime">—</b></div>
-            <div class="detail-line"><span>Billing</span><b id="billingText">₹0</b></div>
-            <div class="detail-line"><span>Deposit</span><b id="depositText">Not held</b></div>
-            <div class="btn-row">
-              <button type="button" class="main-btn" id="breakBtn">Start 20 min break</button>
-              <button type="button" class="soft-btn" id="resumeBtn">I am back</button>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="gold-btn" id="releaseBtn">Release + Relay QR</button>
-              <button type="button" class="danger-btn" id="endBtn">End session</button>
+      <!-- Relay -->
+      <section id="page-relay" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">SEAT HAND-OFF</div><h1>Seat Relay</h1><p class="muted">Leaving early? Pass your seat to the next student instead of blocking it with a bag.</p></div></div>
+        <div class="grid two">
+          <div class="card glass-panel">
+            <h3>Give my seat</h3>
+            <p class="muted">Creates a relay token and QR-style pass for the next student.</p>
+            <button class="btn indigo wide" onclick="createRelay()">Create relay pass</button>
+            <div id="relayBox" class="relay-box hidden">
+              <div class="fake-qr" id="relayQr"></div>
+              <p>Token: <b id="relayToken">-</b></p>
+              <p class="muted small" id="relayLink">-</p>
+              <button class="btn light small-btn" onclick="copyRelay()">Copy relay link</button>
             </div>
           </div>
-
-          <div class="card glass break-card">
-            <p class="small-label">BREAK MODE</p>
-            <div class="timer-ring break-ring"><strong id="breakTime">20:00</strong><span id="backByText">back-by time yahan dikhega</span></div>
-            <p class="muted center-text">Break khatam aur student wapas nahi aaya, to seat auto-release ho jayegi.</p>
-            <button type="button" class="soft-btn full" id="skipBreakBtn" style="margin-top:12px">Demo: break time khatam karo</button>
-          </div>
-        </div>
-
-        <div class="card glass relay-card">
-          <div>
-            <p class="small-label gold">SEAT RELAY HAND-OFF</p>
-            <h3>Relay QR yahan banega</h3>
-            <p class="muted">Release dabate hi ek relay QR/link banega. Next student scan karke seat apne naam kar lega (+10 Relay Credits).</p>
-            <div class="relay-link" id="relayLink">seatrelay.app/relay/----</div>
-            <div class="btn-row">
-              <button type="button" class="main-btn small" id="copyRelayBtn">Copy relay link</button>
-              <button type="button" class="soft-btn small" id="claimRelayBtn">Demo: next student claims</button>
-            </div>
-          </div>
-          <div class="qr-box" id="qrBox"></div>
-        </div>
-      </section>
-
-      <!-- VIEW 5: WALLET -->
-      <section class="view" id="view-wallet">
-        <div class="section-head">
-          <div><p class="small-label">WALLET · TEST MODE</p><h2>Paise saaf, billing fair</h2><p class="muted">Zone A/B free; Zone C Acoustic Pods ₹20/hr.</p></div>
-          <span class="pill">Test mode</span>
-        </div>
-        <div class="wallet-grid">
-          <div class="wallet-card glass">
-            <p class="small-label">WALLET BALANCE</p>
-            <strong id="walletBalance">₹200</strong>
-            <div class="btn-row" style="margin-top:12px">
-              <button type="button" class="main-btn small" data-add-money="50">+ ₹50</button>
-              <button type="button" class="soft-btn small" data-add-money="100">+ ₹100</button>
-              <button type="button" class="soft-btn small" id="payHourBtn">Pay 1 hr ₹20</button>
-            </div>
-          </div>
-          <div class="card glass">
-            <h3>Deposit aur credits</h3>
-            <div class="detail-line"><span>Refundable deposit</span><b id="walletDeposit">₹0 held</b></div>
-            <div class="detail-line"><span>Relay credits</span><b id="walletCredits">30 credits</b></div>
-            <button type="button" class="soft-btn full" id="depositBtn" style="margin-top:12px">Hold ₹20 deposit</button>
-          </div>
-        </div>
-        <div class="card glass"><div id="walletHistory"><div class="history-row"><span>Wallet top-up</span><b class="green-text">+₹200</b></div></div></div>
-      </section>
-
-      <!-- VIEW 6: ASSISTANT -->
-      <section class="view" id="view-assistant">
-        <div class="section-head"><div><p class="small-label">SEAT ASSISTANT</p><h2>Chhota helper, bada kaam</h2></div><span class="pill">Live hall data</span></div>
-        <div class="assistant-layout">
-          <div class="card glass">
-            <div class="chat-box" id="chatBox"><div class="msg bot">Namaste Afeefa 👋 Poochho — kitni seat free hai, ya break rule kya hai?</div></div>
-            <div class="quick-row" style="justify-content:flex-start">
-              <button type="button" class="quick-btn" data-question="Kitni seat free hai?">Kitni seat free hai?</button>
-              <button type="button" class="quick-btn" data-question="Break rule kya hai?">Break rule kya hai?</button>
-              <button type="button" class="quick-btn" data-question="Price kya hai?">Price kya hai?</button>
-            </div>
-            <div class="chat-input-row">
-              <input id="chatInput" type="text" placeholder="Apna sawal likho...">
-              <button type="button" class="main-btn small" id="chatSendBtn">Send</button>
-            </div>
-          </div>
-          <div class="card glass">
-            <h3>Smart summary</h3>
-            <div class="detail-line"><span>Free seats</span><b id="assistantFree">—</b></div>
-            <div class="detail-line"><span>Relay ready</span><b id="assistantRelay">—</b></div>
-            <div class="detail-line"><span>Waitlist</span><b id="assistantWaitlist">Not joined</b></div>
+          <div class="card glass-panel">
+            <h3>Claim a relay seat</h3>
+            <p class="muted">Next student enters the token, or scans the QR in the library.</p>
+            <label>Relay token</label>
+            <input id="claimToken" type="text" placeholder="relay-1-1">
+            <label>Your name</label>
+            <input id="claimName" type="text" value="Afeefa Zareen Khan">
+            <button class="btn wide" onclick="claimRelay()">Claim seat</button>
+            <p class="muted small">On-time relay earns relay credits in the full product.</p>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 7: LIBRARIAN / OWNER CONSOLE -->
-      <section class="view" id="view-owner">
-        <div class="section-head">
-          <div><p class="small-label">LIBRARIAN / OWNER</p><h2>Library management &amp; earnings</h2></div>
-          <div class="mode-switch">
-            <button type="button" class="mode-btn active" data-mode="paid">Paid mode</button>
-            <button type="button" class="mode-btn" data-mode="free">Free mode</button>
+      <!-- Waitlist -->
+      <section id="page-waitlist" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">FAIR QUEUE</div><h1>Waitlist</h1><p class="muted">No free seat? Join the queue and get notified when a seat frees or is relayed.</p></div></div>
+        <div class="card glass-panel narrow">
+          <label>Your name</label>
+          <input id="waitName" type="text" value="Afeefa Zareen Khan">
+          <button class="btn wide" onclick="joinWaitlist()">Join waitlist</button>
+          <p id="waitInfo" class="muted"></p>
+          <h3>Current queue</h3>
+          <ol id="waitList" class="wait-list"></ol>
+        </div>
+      </section>
+
+      <!-- Wallet -->
+      <section id="page-wallet" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">TEST PAYMENT</div><h1>Wallet</h1><p class="muted">Test-mode wallet for the demo. Real UPI payment comes later.</p></div></div>
+        <div class="grid two">
+          <div class="card glass-panel balance-card"><span>Balance</span><strong id="walletBalance">Rs 0</strong><small id="walletMode">Paid mode: Rs 20 per hour</small>
+            <div class="btn-row"><button class="btn" onclick="topupWallet()">Add Rs 100 test money</button><button class="btn light" onclick="loadWallet()">Refresh</button></div>
           </div>
+          <div class="card glass-panel"><h3>How billing works</h3><ul class="plain-list"><li>Private library: Rs 20 per hour, billing stops on release or relay.</li><li>Free campus mode: Rs 0 booking with refundable Rs 20 deposit.</li><li>Owner plan pitch: Rs 149 per desk per month.</li></ul></div>
         </div>
-        <div class="stats-grid">
-          <div class="stat glass"><span>Occupancy</span><strong id="ownerOccupancy">0%</strong><p id="ownerOccupancyText">0 busy</p></div>
-          <div class="stat glass"><span>Today earnings</span><strong id="ownerEarnings">₹1,840</strong><p id="ownerMonthEarnings">Monthly: ₹42,600</p></div>
-          <div class="stat glass"><span>Auto-released</span><strong id="ownerReleased">5</strong><p>Bag-blocked freed</p></div>
-          <div class="stat glass"><span>Active libraries</span><strong id="ownerLibCount">2</strong><p>Connected</p></div>
+      </section>
+
+
+      <!-- QR pass -->
+      <section id="page-pass" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">SECURE ACCESS</div><h1>QR access pass</h1><p class="muted">Desk QR check-in pass for your booked seat. In the library, scan the printed desk sticker.</p></div></div>
+        <div class="card glass-panel narrow pass-card">
+          <div class="brand-mark">S</div><h3 id="passSeat">No active booking</h3><p class="muted" id="passText">Book a seat first, your pass appears here.</p>
+          <div class="fake-qr" id="passQr"></div><p class="small muted" id="passCaption">SEATRELAY PASS</p>
+          <button class="btn wide" onclick="checkIn()">Simulate desk QR check-in</button>
         </div>
-        <div class="two-grid">
-          <div class="card glass"><div class="bars" id="peakBars"></div></div>
-          <div class="card glass">
-            <h3>Add library branch</h3>
-            <form onsubmit="handleAddLibrary(event)">
-              <input id="newLibName" type="text" placeholder="Library name" required>
-              <input id="newLibLocation" type="text" placeholder="Location / wing" required>
-              <input id="newLibRate" type="number" min="0" max="200" value="25" required>
-              <button type="submit" class="main-btn full">+ Add Library</button>
-            </form>
+      </section>
+
+      <!-- Focus tracker -->
+      <section id="page-focus" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">DEEP WORK</div><h1>Focus tracker</h1><p class="muted">Simple study timer from Afeefa design, saved in this browser.</p></div></div>
+        <div class="card glass-panel narrow center">
+          <div class="focus-ring"><strong id="focusClock">25:00</strong><small id="focusLabel">25 min goal</small></div>
+          <div class="btn-row center-row"><button class="btn light small-btn" onclick="setFocus(15)">15 min</button><button class="btn light small-btn" onclick="setFocus(25)">25 min</button><button class="btn light small-btn" onclick="setFocus(45)">45 min</button></div>
+          <div class="btn-row center-row"><button class="btn" id="focusBtn" onclick="toggleFocus()">Start focus</button><button class="btn outline" onclick="resetFocus()">Reset</button></div>
+          <p class="muted" id="studyStats">Studied today: 0 min</p>
+        </div>
+      </section>
+
+      <!-- Assistant -->
+      <section id="page-assistant" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">SMALL HELPER</div><h1>Seat Assistant</h1><p class="muted">Answers from live seat data. Hindi and English both work in the full product.</p></div></div>
+        <div class="card glass-panel narrow">
+          <div class="btn-row"><button class="btn light small-btn" onclick="askAssistant('free seats')">Free seats?</button><button class="btn light small-btn" onclick="askAssistant('relay')">Relay seat?</button><button class="btn light small-btn" onclick="askAssistant('price')">Price?</button><button class="btn light small-btn" onclick="askAssistant('waitlist')">Waitlist?</button></div>
+          <div id="chatBox" class="chat-box"></div>
+          <div class="chat-row"><input id="chatInput" type="text" placeholder="Ask about seats"><button class="btn" onclick="sendChat()">Ask</button></div>
+        </div>
+      </section>
+
+      <!-- Owner -->
+      <section id="page-owner" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">OWNER VIEW</div><h1>Owner dashboard</h1><p class="muted">Live occupancy and mode control for the reading room owner.</p></div><button class="btn outline" onclick="loadOwner()">Refresh</button></div>
+        <div class="grid stats">
+          <div class="card glass-panel"><span>Total desks</span><strong id="ownTotal">12</strong><small>Demo library</small></div>
+          <div class="card glass-panel"><span>Occupied</span><strong id="ownOccupied">0</strong><small>Right now</small></div>
+          <div class="card glass-panel"><span>On break</span><strong id="ownBreak">0</strong><small>Auto-release after 20 min</small></div>
+          <div class="card glass-panel"><span>Waitlist</span><strong id="ownWait">0</strong><small>Students waiting</small></div>
+        </div>
+        <div class="grid two">
+          <div class="card glass-panel"><h3>Mode and pricing</h3><p class="muted" id="ownerSettingsText">Paid mode, Rs 20 per hour, Rs 20 deposit.</p>
+            <div class="btn-row"><button class="btn" onclick="setMode('paid')">Paid mode</button><button class="btn light" onclick="setMode('free')">Free mode</button></div>
+            <p class="muted small">Pitch pricing, to validate with pilot reading rooms. No fake revenue shown.</p>
           </div>
-        </div>
-        <div class="card glass">
-          <div class="card-head"><h3>Registered libraries</h3></div>
-          <div id="registeredLibrariesList"></div>
-        </div>
-        <div class="card glass" style="margin-top:18px">
-          <div class="table-wrap"><table><thead><tr><th>Desk</th><th>Zone</th><th>Status</th><th>Student</th><th>Action</th></tr></thead><tbody id="ownerRows"></tbody></table></div>
+          <div class="card glass-panel"><h3>Live desks</h3><div id="ownerTable" class="owner-table"></div></div>
         </div>
       </section>
 
-      <!-- VIEW 8: Q&A -->
-      <section class="view" id="view-qna">
-        <div class="section-head"><div><p class="small-label">Q&amp;A &amp; HELP</p><h2>Frequently Asked Questions</h2></div></div>
-        <details class="card glass faq-item" open><summary>1. Bag-blocked seats ko SeatRelay kaise rokta hai?</summary><p>Har desk par QR check-in aur 20-minute Break Mode timer hota hai. Time khatam hote hi seat auto-release ho jaati hai.</p></details>
-        <details class="card glass faq-item"><summary>2. Focus Mode phone, tablet aur website par kaise kaam karta hai?</summary><p>Focus timer topbar pill, mobile floating button, bottom nav, aur quick drawer me synced rehta hai.</p></details>
-        <details class="card glass faq-item"><summary>3. Librarians apni library aur earnings kaise add/monitor karte hain?</summary><p>Librarian role se login karne par Librarian Console khulta hai jahan se nayi branch add karein, hourly pod rate set karein, aur daily/monthly earnings dekhein.</p></details>
-      </section>
-
-      <!-- VIEW 9: SETTINGS -->
-      <section class="view" id="view-settings">
-        <div class="section-head"><div><p class="small-label">SETTINGS</p><h2>Apni pasand set karo</h2></div></div>
-        <div class="card glass">
-          <div class="setting-row"><div><strong>Dark glass mode</strong><p>Obsidian-teal dark ya light frosted glass</p></div><button type="button" class="switch on" id="darkSwitch"></button></div>
-          <div class="setting-row"><div><strong>Auto-release alert</strong><p>Break khatam hone se pehle alert</p></div><button type="button" class="switch on"></button></div>
+      <!-- Settings -->
+      <section id="page-settings" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">ACCOUNT</div><h1>Settings</h1><p class="muted">Simple controls for the demo build.</p></div></div>
+        <div class="card glass-panel narrow">
+          <div class="setting-row"><div><b>Dark mode</b><p class="muted small">Glass theme in light and dark.</p></div><button class="btn light small-btn" onclick="toggleTheme()">Toggle</button></div>
+          <div class="setting-row"><div><b>Waitlist alerts</b><p class="muted small">Notify when a seat frees.</p></div><button class="btn light small-btn" onclick="toast('Waitlist alerts on')">On</button></div>
+          <div class="setting-row"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" onclick="toast('Fair mode saved for owner')">Owner</button></div>
+          <button class="btn outline wide" onclick="logout()">Sign out</button>
+          <p class="muted small center">SeatRelay by Team AETHER - Surya Pratap Singh and Afeefa Zareen Khan</p>
         </div>
       </section>
-
-      <footer class="support-footer glass">
-        <div><strong>Need Help or Library Onboarding Support?</strong><p class="muted">Team AETHER · afeefa0907@gmail.com · codesurya.io@gmail.com</p></div>
-        <div class="contact-chips">
-          <a class="contact-chip" href="mailto:afeefa0907@gmail.com">✉ afeefa0907@gmail.com</a>
-          <a class="contact-chip" href="mailto:codesurya.io@gmail.com">✉ codesurya.io@gmail.com</a>
-        </div>
-      </footer>
-    </main>
-  </div>
-
-  <!-- Floating Focus FAB for Phones -->
-  <button type="button" class="focus-fab" id="focusFab" onclick="openFocusDrawer()">◉ <span id="fabClock">25:00</span></button>
-
-  <!-- Quick Focus Drawer (Works from any screen without losing context) -->
-  <div class="drawer-backdrop hidden" id="focusDrawerBackdrop" onclick="closeFocusDrawer(event)">
-    <div class="focus-drawer" onclick="event.stopPropagation()">
-      <div class="card-head" style="margin-bottom:8px">
-        <div><span class="small-label emerald">QUICK FOCUS</span><h3 style="margin:2px 0 0">Focus Mode</h3></div>
-        <button type="button" class="round-btn" onclick="closeFocusDrawer()">✕</button>
-      </div>
-      <div class="timer-ring" style="width:126px;height:126px;margin:8px auto"><strong id="drawerClock" style="font-size:26px">25:00</strong><span>synced timer</span></div>
-      <div class="btn-row center">
-        <button type="button" class="main-btn small" id="drawerToggleBtn" onclick="toggleFocusRun()">Start</button>
-        <button type="button" class="soft-btn small" onclick="saveFocusSession()">Save</button>
-        <button type="button" class="soft-btn small" onclick="closeFocusDrawer();switchView('focus')">Full Page</button>
-      </div>
     </div>
-  </div>
+  </main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="bottom-nav glass" id="bottomNav">
-    <button type="button" class="bottom-btn active" data-view="home"><span>⌂</span>Home</button>
-    <button type="button" class="bottom-btn" data-view="floor"><span>▦</span>Seats</button>
-    <button type="button" class="bottom-btn" id="mobileFocusTab" data-view="focus"><span>◉</span>Focus</button>
-    <button type="button" class="bottom-btn" data-view="myseat"><span>◷</span>My Seat</button>
-    <button type="button" class="bottom-btn" data-view="wallet"><span>₹</span>Wallet</button>
+  <nav class="bottom-nav glass-panel">
+    <button data-page="dashboard" class="active" onclick="showPage('dashboard')">Home</button>
+    <button data-page="seats" onclick="showPage('seats')">Seats</button>
+    <button data-page="relay" onclick="showPage('relay')">Relay</button>
+    <button data-page="wallet" onclick="showPage('wallet')">Wallet</button>
+    <button data-page="owner" onclick="showPage('owner')">Owner</button>
   </nav>
+</div>
 
-  <div class="toast" id="toast">Done</div>
-
-    <script src="script.js"></script>
+<div id="toast" class="toast hidden"></div>
+<script src="script.js"></script>
 </body>
 </html>
