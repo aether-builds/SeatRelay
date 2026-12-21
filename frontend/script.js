@@ -1,6 +1,6 @@
 // SeatRelay frontend logic
 // Backend first, demo data fallback if backend is off
-const API = "http://127.0.0.1:8000";
+const API = "https://seatrelay.onrender.com";
 const $ = id => document.getElementById(id);
 
 let role = "student";
