@@ -197,3 +197,16 @@ body.dark .profile-saved{color:#6ee7b7}.profile-actions{margin:16px 0 4px}
 /* Logo avatars and install button */
 .avatar{overflow:hidden;padding:0}
 .avatar img,.logo-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+
+/* Nearest-library location bar */
+.location-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.location-bar>div{flex:1;min-width:220px}
+.location-bar p{margin:4px 0 0}
+.nearest-badge{background:rgba(245,158,11,.18);color:#92400e;border-color:rgba(245,158,11,.4)}
+body.dark .nearest-badge{color:#fcd34d}
+
+/* Register library and forgot password */
+select{width:100%;padding:12px 14px;margin:6px 0 14px;border-radius:12px;border:1px solid var(--line);background:var(--glass-strong);color:var(--ink);outline:none;font:inherit}
+.modal-card label{text-align:left;display:block}
+.register-card{max-height:92vh;overflow-y:auto;text-align:left}
+.register-card h2,.register-card>p{text-align:center}

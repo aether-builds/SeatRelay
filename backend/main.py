@@ -11,6 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 import qrcode
 import io
+import os
+import smtplib
+from email.message import EmailMessage
 
 app = FastAPI(title="SeatRelay API")
 
@@ -39,6 +42,13 @@ desks = [
     for i in range(1, 13)
 ]
 
+PILOT_LIBRARIES = [
+    {"id": "ddu-central", "name": "DDU Central Library", "type": "Government / campus", "area": "DDU Gorakhpur University campus", "seats": 120, "pilot_desks": 12, "timing": "8 AM - 8 PM", "mode": "free", "price": 0, "deposit": 20, "detail": "Free booking with student ID check-in.", "lat": 26.744, "lng": 83.384},
+    {"id": "ddu-gate-reading-room", "name": "DDU Gate Reading Room", "type": "Private reading room", "area": "Near DDU main gate, Gorakhpur", "seats": 50, "pilot_desks": 12, "timing": "6 AM - 11 PM", "mode": "paid", "price": 20, "deposit": 20, "detail": "Paid seat-hours for students.", "lat": 26.7405, "lng": 83.3795},
+    {"id": "university-road-study-point", "name": "University Road Study Point", "type": "Private reading room", "area": "University Road, near coaching area", "seats": 40, "pilot_desks": 12, "timing": "7 AM - 10 PM", "mode": "paid", "price": 20, "deposit": 20, "detail": "Quiet paid desks with live floor map.", "lat": 26.738, "lng": 83.374},
+    {"id": "civil-lines-reading-room", "name": "Civil Lines Reading Room", "type": "Private reading room", "area": "Civil Lines, Gorakhpur", "seats": 60, "pilot_desks": 12, "timing": "6 AM - 10 PM", "mode": "paid", "price": 20, "deposit": 20, "detail": "Monthly members and hourly students on one live seat map.", "lat": 26.758, "lng": 83.37},
+]
+
 
 def db():
     conn = sqlite3.connect("seatrelay.db")
@@ -63,6 +73,17 @@ def db():
     conn.execute(
         "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, data TEXT)"
     )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS libraries (id TEXT PRIMARY KEY, name TEXT, type TEXT, area TEXT, seats INTEGER, pilot_desks INTEGER, timing TEXT, mode TEXT, price INTEGER, deposit INTEGER, detail TEXT, lat REAL, lng REAL, owner_email TEXT, status TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS password_resets (email TEXT PRIMARY KEY, code_hash TEXT, expires_at INTEGER)"
+    )
+    for lib in PILOT_LIBRARIES:
+        conn.execute(
+            "INSERT OR IGNORE INTO libraries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (lib["id"], lib["name"], lib["type"], lib["area"], lib["seats"], lib["pilot_desks"], lib["timing"], lib["mode"], lib["price"], lib["deposit"], lib["detail"], lib["lat"], lib["lng"], "", "approved"),
+        )
     conn.commit()
     return conn
 
@@ -544,16 +565,161 @@ def admin_users():
     }
 
 
+def library_row(row):
+    keys = ["id", "name", "type", "area", "seats", "pilot_desks", "timing", "mode", "price", "deposit", "detail", "lat", "lng", "owner_email", "status"]
+    lib = dict(zip(keys, row))
+    lib["pilotDesks"] = lib.pop("pilot_desks")
+    return lib
+
+
 @app.get("/api/libraries")
 def libraries():
-    return {
-        "libraries": [
-            {"id": "ddu-central", "name": "DDU Central Library", "type": "Government / campus", "mode": "free", "price": 0, "deposit": 20},
-            {"id": "ddu-gate-reading-room", "name": "DDU Gate Reading Room", "type": "Private reading room", "mode": "paid", "price": 20, "deposit": 20},
-            {"id": "university-road-study-point", "name": "University Road Study Point", "type": "Private reading room", "mode": "paid", "price": 20, "deposit": 20},
-            {"id": "civil-lines-reading-room", "name": "Civil Lines Reading Room", "type": "Private reading room", "mode": "paid", "price": 20, "deposit": 20},
-        ]
-    }
+    conn = db()
+    rows = conn.execute("SELECT * FROM libraries WHERE status = 'approved' ORDER BY name").fetchall()
+    conn.close()
+    return {"libraries": [library_row(row) for row in rows]}
+
+
+class LibraryRegister(BaseModel):
+    owner_name: str
+    email: str
+    password: str
+    library_name: str
+    area: str
+    seats: int
+    mode: str = "paid"
+    price: int = 20
+    timing: str = "8 AM - 8 PM"
+    lat: float = 26.744
+    lng: float = 83.384
+
+
+@app.post("/api/libraries/register")
+def register_library(data: LibraryRegister):
+    email = data.email.strip().lower()
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", email):
+        return {"ok": False, "message": "Enter a valid owner email"}
+    if len(data.owner_name.strip()) < 3 or len(data.library_name.strip()) < 3:
+        return {"ok": False, "message": "Enter owner name and library name"}
+    if len(data.password) < 6:
+        return {"ok": False, "message": "Password must be at least 6 characters"}
+    if data.mode not in ["free", "paid"]:
+        return {"ok": False, "message": "Mode must be free or paid"}
+    if data.seats < 1 or data.seats > 5000:
+        return {"ok": False, "message": "Enter total seats between 1 and 5000"}
+    if data.mode == "paid" and (data.price < 1 or data.price > 1000):
+        return {"ok": False, "message": "Enter fee per hour between Rs 1 and Rs 1000"}
+    slug = re.sub(r"[^a-z0-9]+", "-", data.library_name.strip().lower()).strip("-") or "library"
+    library_id = slug + "-" + secrets.token_hex(3)
+    conn = db()
+    old = conn.execute("SELECT role FROM users WHERE email = ?", (email,)).fetchone()
+    if old and old[0] != "owner":
+        conn.close()
+        return {"ok": False, "message": "This email already has a non-owner account. Use an owner email."}
+    if not old:
+        conn.execute("INSERT INTO users VALUES (?, ?, ?, 'owner')", (email, data.owner_name.strip(), hash_password(data.password)))
+    price = data.price if data.mode == "paid" else 0
+    lib_type = "Private reading room" if data.mode == "paid" else "Free library"
+    conn.execute(
+        "INSERT INTO libraries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+        (library_id, data.library_name.strip(), lib_type, data.area.strip(), data.seats, min(12, data.seats), data.timing.strip(), data.mode, price, 20, "Registered by owner. SeatRelay smart seats with QR check-in, break mode and relay.", data.lat, data.lng, email),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True, "message": "Library submitted for approval", "library_id": library_id, "status": "pending", "role": "owner", "email": email}
+
+
+@app.get("/api/admin/libraries")
+def admin_libraries():
+    conn = db()
+    rows = conn.execute("SELECT * FROM libraries ORDER BY status, name").fetchall()
+    conn.close()
+    return {"libraries": [library_row(row) for row in rows]}
+
+
+@app.post("/api/admin/libraries/{library_id}/approve")
+def approve_library(library_id: str):
+    conn = db()
+    cur = conn.execute("UPDATE libraries SET status = 'approved' WHERE id = ?", (library_id,))
+    conn.commit(); conn.close()
+    if cur.rowcount == 0:
+        return {"ok": False, "message": "Library not found"}
+    return {"ok": True, "message": "Library approved", "library_id": library_id, "status": "approved"}
+
+
+@app.post("/api/admin/libraries/{library_id}/reject")
+def reject_library(library_id: str):
+    conn = db()
+    cur = conn.execute("UPDATE libraries SET status = 'rejected' WHERE id = ?", (library_id,))
+    conn.commit(); conn.close()
+    if cur.rowcount == 0:
+        return {"ok": False, "message": "Library not found"}
+    return {"ok": True, "message": "Library rejected", "library_id": library_id, "status": "rejected"}
+
+
+class ForgotData(BaseModel):
+    email: str
+    code: str = ""
+    new_password: str = ""
+
+
+def send_reset_email(email, code):
+    host = os.getenv("SMTP_HOST"); user = os.getenv("SMTP_USER"); password = os.getenv("SMTP_PASS")
+    if not host or not user or not password:
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = "SeatRelay password reset code"
+    msg["From"] = user
+    msg["To"] = email
+    msg.set_content("Your SeatRelay password reset code is " + code + ". It is valid for 10 minutes.")
+    port = int(os.getenv("SMTP_PORT", "587"))
+    with smtplib.SMTP(host, port, timeout=10) as server:
+        server.starttls()
+        server.login(user, password)
+        server.send_message(msg)
+    return True
+
+
+@app.post("/api/forgot-password")
+def forgot_password(data: ForgotData):
+    email = data.email.strip().lower()
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", email):
+        return {"ok": False, "message": "Enter a valid email"}
+    conn = db()
+    user = conn.execute("SELECT email FROM users WHERE email = ?", (email,)).fetchone()
+    if not user:
+        conn.close()
+        return {"ok": False, "message": "Email not found, please signup first"}
+    code = str(secrets.randbelow(900000) + 100000)
+    conn.execute("INSERT OR REPLACE INTO password_resets VALUES (?, ?, ?)", (email, hash_password(code), int(time.time()) + 600))
+    conn.commit(); conn.close()
+    try:
+        sent = send_reset_email(email, code)
+    except Exception:
+        sent = False
+    if sent:
+        return {"ok": True, "message": "Reset code sent to your email", "test_mode": False}
+    return {"ok": True, "message": "Test mode: email service is not configured, use the code shown in the app", "test_mode": True, "demo_code": code}
+
+
+@app.post("/api/reset-password")
+def reset_password(data: ForgotData):
+    email = data.email.strip().lower()
+    if len(data.new_password) < 6:
+        return {"ok": False, "message": "New password must be at least 6 characters"}
+    conn = db()
+    row = conn.execute("SELECT code_hash, expires_at FROM password_resets WHERE email = ?", (email,)).fetchone()
+    if not row:
+        conn.close(); return {"ok": False, "message": "No reset code found. Request a new code."}
+    if row[1] < int(time.time()):
+        conn.execute("DELETE FROM password_resets WHERE email = ?", (email,)); conn.commit(); conn.close()
+        return {"ok": False, "message": "Reset code expired. Request a new code."}
+    if row[0] != hash_password(data.code.strip()):
+        conn.close(); return {"ok": False, "message": "Wrong reset code"}
+    conn.execute("UPDATE users SET password = ? WHERE email = ?", (hash_password(data.new_password), email))
+    conn.execute("DELETE FROM password_resets WHERE email = ?", (email,))
+    conn.commit(); conn.close()
+    return {"ok": True, "message": "Password changed. Login with your new password."}
 
 # printable QR code for each desk
 @app.get("/api/desks/{desk_id}/qr")

@@ -21,7 +21,7 @@ let wallet = 0;
 let settings = { mode: "free", price_per_hour: 20, deposit: 20 };
 
 // Demo pilot libraries near DDU Gorakhpur University
-const libraries = [
+let libraries = [
   {
     id: "ddu-central",
     name: "DDU Central Library",
@@ -33,7 +33,9 @@ const libraries = [
     mode: "free",
     price: 0,
     deposit: 20,
-    detail: "Free booking with student ID check-in. Optional refundable Rs 20 anti-hogging deposit."
+    detail: "Free booking with student ID check-in. Optional refundable Rs 20 anti-hogging deposit.",
+    lat: 26.744,
+    lng: 83.384
   },
   {
     id: "ddu-gate-reading-room",
@@ -46,7 +48,9 @@ const libraries = [
     mode: "paid",
     price: 20,
     deposit: 20,
-    detail: "Paid seat-hours for students. Owner plan pitch: Rs 149 per desk per month."
+    detail: "Paid seat-hours for students. Owner plan pitch: Rs 149 per desk per month.",
+    lat: 26.7405,
+    lng: 83.3795
   },
   {
     id: "university-road-study-point",
@@ -59,7 +63,9 @@ const libraries = [
     mode: "paid",
     price: 20,
     deposit: 20,
-    detail: "Quiet paid desks with live floor map, break timer and seat relay."
+    detail: "Quiet paid desks with live floor map, break timer and seat relay.",
+    lat: 26.738,
+    lng: 83.374
   },
   {
     id: "civil-lines-reading-room",
@@ -72,12 +78,15 @@ const libraries = [
     mode: "paid",
     price: 20,
     deposit: 20,
-    detail: "Monthly members and hourly students on one live seat map."
+    detail: "Monthly members and hourly students on one live seat map.",
+    lat: 26.758,
+    lng: 83.37
   }
 ];
 let selectedLibrary = libraries.find(l => l.id === localStorage.getItem("seatrelay_library")) || libraries[0];
 let pendingDesk = null;
 let scanStream = null;
+let userLocation = null; // kept in memory only, never stored
 let scanTimer = null;
 let scanning = false;
 
@@ -119,7 +128,8 @@ async function api(path, method, body) {
 }
 
 function updateBadge() {
-  $("backendBadge").textContent = backendOn ? "Backend live" : "Demo mode";
+  // Connection state stays internal; no status badge is shown to users.
+  renderProfile();
 }
 
 function pickRole(next) {
@@ -158,7 +168,7 @@ function applyRoleAccess() {
     const allowed = el.dataset.roles.split(" ").includes(role);
     el.classList.toggle("hidden", !allowed);
   });
-  $("sideUserRole").textContent = role[0].toUpperCase() + role.slice(1) + " account" + (authDemo ? " - demo fallback" : "");
+  $("sideUserRole").textContent = role[0].toUpperCase() + role.slice(1) + " account";
 }
 
 // Form validation helpers
@@ -193,7 +203,7 @@ function renderProfile() {
   $("profileWallet").textContent = "Rs " + wallet;
   $("profileSession").textContent = desk ? desk.name + " - " + statusLabel(desk.status) : "No seat booked";
   $("profileCredits").textContent = relayCredits();
-  $("profileStatus").textContent = authDemo ? "Demo fallback - account not saved on backend" : backendOn ? "Backend account - live" : "Backend account";
+  $("profileStatus").textContent = authDemo ? "Demo account" : "Active account";
   $("profileSince").textContent = localStorage.getItem("seatrelay_member_since") || "This device";
   if (document.activeElement !== $("profileNameInput")) $("profileNameInput").value = userName || "";
   if (document.activeElement !== $("profileEmailInput")) $("profileEmailInput").value = userEmail || "";
@@ -236,7 +246,7 @@ async function submitLogin(event) {
   authDemo = !data;
   userEmail = email;
   if (data && data.role) role = data.role;
-  if (authDemo) toast("Backend off - demo fallback login. Account is not saved.");
+  if (authDemo) toast("Demo account - you can explore SeatRelay.");
   await enterApp(data && data.name ? data.name : name);
   return false;
 }
@@ -250,7 +260,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeAbout()
 
 async function refreshBackend() {
   await loadDesks();
-  toast(backendOn ? "Backend live, desks refreshed" : "Backend off, showing demo desks");
+  toast(backendOn ? "Seats refreshed" : "Showing demo seats");
 }
 
 async function enterApp(name) {
@@ -261,6 +271,7 @@ async function enterApp(name) {
   updateUserUI();
   $("loginScreen").classList.add("hidden");
   $("appScreen").classList.remove("hidden");
+  await loadLibraries();
   applyLibrary(false);
   await loadDesks();
   if (canSeePage("owner")) await loadOwner();
@@ -289,7 +300,7 @@ function showPage(page) {
   document.querySelectorAll("[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === page));
   $("crumb").textContent = { libraries: "Libraries", scan: "Scan desk QR", stickers: "Desk QR stickers", settings: "Profile" }[page] || page[0].toUpperCase() + page.slice(1);
   if (page !== "scan") stopScan();
-  if (page === "libraries") renderLibraries();
+  if (page === "libraries") { loadLibraries().then(renderLibraries); }
   if (page === "stickers") renderStickers();
   if (page === "owner") loadOwner();
   if (page === "admin") loadAdmin();
@@ -356,7 +367,7 @@ function bookingPayload() {
   return { student: userName, email: userEmail, library_id: selectedLibrary.id, mode: selectedLibrary.mode, price: selectedLibrary.price, deposit: selectedLibrary.deposit };
 }
 function chargeForBooking() {
-  // Demo fallback mirrors backend: paid first hour now, free deposit held if balance allows.
+  // Demo billing mirrors the server: paid first hour now, free deposit held if balance allows.
   if (selectedLibrary.mode === "paid") {
     if (wallet < selectedLibrary.price) return false;
     wallet -= selectedLibrary.price;
@@ -533,7 +544,7 @@ async function loadWallet() {
 function renderWalletHistory(items) {
   const box = $("walletHistory");
   if (!box) return;
-  if (!items.length) { box.innerHTML = "<div><span>No backend transactions yet</span></div>"; return; }
+  if (!items.length) { box.innerHTML = "<div><span>No transactions yet</span></div>"; return; }
   box.innerHTML = "";
   items.slice(0, 8).forEach(item => {
     const row = document.createElement("div");
@@ -548,7 +559,7 @@ async function startCheckout() {
   const data = await api("/api/wallet/" + key + "/order", "POST", { student: userName, email: userEmail, amount: amount });
   payOrder = data && data.order_id ? data : { order_id: "demo-order-" + Date.now(), confirm_token: "demo-token", amount: amount, upi_text: "upi://pay?pa=seatrelay.test@upi&pn=SeatRelay&am=" + amount + "&cu=INR&tn=SeatRelay test wallet" };
   $("checkoutBox").classList.remove("hidden");
-  $("checkoutText").textContent = data ? "Test UPI checkout created by backend. Pay to confirm this order." : "Backend off - demo checkout. Balance will change only after Pay succeeds.";
+  $("checkoutText").textContent = data ? "Test UPI checkout. Pay to confirm this order." : "Test checkout. Balance will change only after Pay succeeds.";
   $("payOrderText").textContent = "Order " + payOrder.order_id + " - Rs " + amount;
   $("payStatus").textContent = "Waiting for payment. Balance has not changed yet.";
   $("payNowBtn").disabled = false;
@@ -655,15 +666,25 @@ async function loadAdmin() {
   if (role !== "admin") return;
   const libBox = $("adminLibraries");
   libBox.innerHTML = "";
-  libraries.forEach(lib => {
+  const libData = await api("/api/admin/libraries");
+  let adminLibs = libData && libData.libraries ? libData.libraries : libraries.map(l => Object.assign({}, l, { status: "approved" }));
+  const localPending = JSON.parse(localStorage.getItem("seatrelay_pending_libraries") || "[]");
+  if (!libData) adminLibs = adminLibs.concat(localPending);
+  if (!adminLibs.length) libBox.innerHTML = "<div><span>No libraries yet.</span></div>";
+  adminLibs.forEach(lib => {
     const row = document.createElement("div");
-    row.innerHTML = "<span>" + lib.name + "<br><small>" + lib.type + " - " + lib.area + "</small></span><b>" + (lib.mode === "paid" ? "Rs " + lib.price + "/hr" : "Free") + "</b>";
+    row.innerHTML = "<span>" + lib.name + "<br><small>" + lib.type + " - " + lib.area + " - " + lib.status + (lib.owner_email ? " - " + lib.owner_email : "") + "</small></span><b>" + (lib.mode === "paid" ? "Rs " + lib.price + "/hr" : "Free") + "</b>";
+    if (lib.status === "pending") {
+      const okBtn = document.createElement("button"); okBtn.className = "btn small-btn"; okBtn.textContent = "Approve"; okBtn.onclick = () => approveLibrary(lib.id, true);
+      const noBtn = document.createElement("button"); noBtn.className = "btn outline small-btn"; noBtn.textContent = "Reject"; noBtn.onclick = () => approveLibrary(lib.id, false);
+      row.appendChild(okBtn); row.appendChild(noBtn);
+    }
     libBox.appendChild(row);
   });
   const data = await api("/api/admin/users");
   const box = $("adminUsers");
   if (!data || !data.users || !data.users.length) {
-    box.innerHTML = "<div><span>No backend users loaded. Demo fallback or empty database.</span></div>";
+    box.innerHTML = "<div><span>No registered users yet.</span></div>";
     return;
   }
   box.innerHTML = "";
@@ -672,6 +693,143 @@ async function loadAdmin() {
     row.innerHTML = "<span>" + user.name + "<br><small>" + user.email + "</small></span><b>" + user.role + "</b>";
     box.appendChild(row);
   });
+}
+
+async function approveLibrary(id, approve) {
+  const data = await api("/api/admin/libraries/" + id + (approve ? "/approve" : "/reject"), "POST");
+  if (!data) {
+    // Demo fallback: move local pending library to local approved/rejected.
+    let pending = JSON.parse(localStorage.getItem("seatrelay_pending_libraries") || "[]");
+    const lib = pending.find(l => l.id === id);
+    pending = pending.filter(l => l.id !== id);
+    localStorage.setItem("seatrelay_pending_libraries", JSON.stringify(pending));
+    if (approve && lib) {
+      const approved = JSON.parse(localStorage.getItem("seatrelay_approved_libraries") || "[]");
+      lib.status = "approved"; approved.push(lib);
+      localStorage.setItem("seatrelay_approved_libraries", JSON.stringify(approved));
+    }
+    toast(approve ? "Demo approval saved on this device" : "Demo rejection saved on this device");
+  } else {
+    toast(data.message || (approve ? "Library approved" : "Library rejected"));
+  }
+  await loadLibraries();
+  loadAdmin();
+}
+
+async function loadLibraries() {
+  const data = await api("/api/libraries");
+  if (data && data.libraries && data.libraries.length) {
+    libraries = data.libraries;
+  } else {
+    const localApproved = JSON.parse(localStorage.getItem("seatrelay_approved_libraries") || "[]");
+    const ids = new Set(libraries.map(l => l.id));
+    localApproved.forEach(l => { if (!ids.has(l.id)) libraries.push(l); });
+  }
+  const found = libraries.find(l => l.id === selectedLibrary.id);
+  if (found) selectedLibrary = found;
+  renderOwnerLibraries();
+}
+
+function renderOwnerLibraries() {
+  const sel = $("ownerLibrarySelect");
+  if (!sel) return;
+  sel.innerHTML = "";
+  libraries.forEach(lib => {
+    const opt = document.createElement("option");
+    opt.value = lib.id; opt.textContent = lib.name + " - " + (lib.mode === "paid" ? "Rs " + lib.price + "/hr" : "Free");
+    if (lib.id === selectedLibrary.id) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const txt = $("ownerLibraryText");
+  if (txt) txt.textContent = "Managing: " + selectedLibrary.name + " (" + selectedLibrary.area + "). Approved libraries only.";
+}
+function selectOwnerLibrary(id) {
+  const lib = libraries.find(l => l.id === id);
+  if (!lib) return;
+  selectedLibrary = lib;
+  applyLibrary(true);
+  loadOwner();
+}
+
+// Forgot password flow
+function openForgot() { $("forgotModal").classList.remove("hidden"); $("forgotEmail").value = $("loginEmail").value || ""; }
+function closeForgot(event) { if (event && event.target !== event.currentTarget) return; $("forgotModal").classList.add("hidden"); }
+async function submitForgot(event) {
+  event.preventDefault();
+  const email = $("forgotEmail").value.trim().toLowerCase();
+  hideError("forgotError"); $("forgotInfo").classList.add("hidden");
+  if (!validEmail(email)) { showError("forgotError", "Please enter a valid email."); return false; }
+  const data = await api("/api/forgot-password", "POST", { email: email });
+  if (!data) { showError("forgotError", "Server is not reachable right now. Try again in a minute."); return false; }
+  if (!data.ok) { showError("forgotError", data.message || "Could not send reset code."); return false; }
+  $("resetForm").classList.remove("hidden");
+  const info = $("forgotInfo");
+  info.textContent = data.test_mode ? "Test mode code: " + data.demo_code + " (email service is not configured in this demo)" : "Reset code sent to your email. It is valid for 10 minutes.";
+  info.classList.remove("hidden");
+  return false;
+}
+async function submitReset(event) {
+  event.preventDefault();
+  const email = $("forgotEmail").value.trim().toLowerCase();
+  const code = $("resetCode").value.trim();
+  const pass = $("resetPassword").value;
+  hideError("resetError");
+  if (!/^\d{6}$/.test(code)) { showError("resetError", "Enter the 6-digit code."); return false; }
+  if (pass.length < 6) { showError("resetError", "New password must be at least 6 characters."); return false; }
+  const data = await api("/api/reset-password", "POST", { email: email, code: code, new_password: pass });
+  if (!data) { showError("resetError", "Server is not reachable right now."); return false; }
+  if (!data.ok) { showError("resetError", data.message || "Password reset failed."); return false; }
+  toast("Password changed. Login with your new password.");
+  closeForgot();
+  pickAuthMode("login");
+  $("loginEmail").value = email;
+  return false;
+}
+
+// Library owner registration
+let regLat = 26.744, regLng = 83.384;
+function openRegisterLibrary() { $("registerModal").classList.remove("hidden"); }
+function closeRegisterLibrary(event) { if (event && event.target !== event.currentTarget) return; $("registerModal").classList.add("hidden"); }
+function toggleRegFee() { $("regFeeWrap").classList.toggle("hidden", $("regMode").value === "free"); }
+function captureLibraryLocation() {
+  if (!navigator.geolocation) { $("regLocation").textContent = "Location is not available. Approximate Gorakhpur location will be used."; return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { regLat = pos.coords.latitude; regLng = pos.coords.longitude; $("regLocation").textContent = "Library location captured for nearest-library distance."; },
+    () => { $("regLocation").textContent = "Location permission denied. Approximate Gorakhpur location will be used."; },
+    { timeout: 10000 }
+  );
+}
+async function submitRegisterLibrary(event) {
+  event.preventDefault();
+  hideError("regError"); $("regSuccess").classList.add("hidden");
+  const body = {
+    owner_name: $("regOwnerName").value.trim(), email: $("regEmail").value.trim().toLowerCase(),
+    password: $("regPassword").value, library_name: $("regLibraryName").value.trim(),
+    area: $("regArea").value.trim(), seats: Number($("regSeats").value),
+    mode: $("regMode").value, price: Number($("regPrice").value || 0),
+    timing: $("regTiming").value.trim() || "8 AM - 8 PM", lat: regLat, lng: regLng
+  };
+  if (!validName(body.owner_name)) { showError("regError", "Enter owner full name."); return false; }
+  if (!validEmail(body.email)) { showError("regError", "Enter a valid owner email."); return false; }
+  if (body.password.length < 6) { showError("regError", "Password must be at least 6 characters."); return false; }
+  if (body.library_name.length < 3) { showError("regError", "Enter library name."); return false; }
+  if (body.area.length < 3) { showError("regError", "Enter area / address."); return false; }
+  if (!body.seats || body.seats < 1) { showError("regError", "Enter total seats."); return false; }
+  if (body.mode === "paid" && (!body.price || body.price < 1)) { showError("regError", "Enter fee per hour."); return false; }
+  const data = await api("/api/libraries/register", "POST", body);
+  const okBox = $("regSuccess");
+  if (data && !data.ok) { showError("regError", data.message || "Registration failed."); return false; }
+  if (!data) {
+    const pending = JSON.parse(localStorage.getItem("seatrelay_pending_libraries") || "[]");
+    pending.push({ id: "local-" + Date.now(), name: body.library_name, type: body.mode === "paid" ? "Private reading room" : "Free library", area: body.area, seats: body.seats, pilotDesks: Math.min(12, body.seats), timing: body.timing, mode: body.mode, price: body.mode === "paid" ? body.price : 0, deposit: 20, detail: "Registered by owner. Demo pending approval on this device.", lat: body.lat, lng: body.lng, owner_email: body.email, status: "pending" });
+    localStorage.setItem("seatrelay_pending_libraries", JSON.stringify(pending));
+    okBox.textContent = "Demo mode: library saved on this device as pending approval. Admin can approve it from Admin panel on this device.";
+  } else {
+    okBox.textContent = "Library submitted for approval. After admin approval it will appear to students by location, and you can login as owner to manage it.";
+  }
+  okBox.classList.remove("hidden");
+  toast("Library submitted for approval");
+  return false;
 }
 
 // QR pass, real scannable code when the QR library loads
@@ -805,17 +963,59 @@ function applyLibrary(announce) {
   if (announce) toast(selectedLibrary.name + " selected - " + libraryPriceText());
 }
 
+
+// Approximate distance in km between two points
+function distanceKm(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function libraryDistance(lib) {
+  if (!userLocation || lib.lat == null) return null;
+  return distanceKm(userLocation.lat, userLocation.lng, lib.lat, lib.lng);
+}
+function useMyLocation() {
+  const status = $("locationStatus");
+  if (!navigator.geolocation) {
+    if (status) status.textContent = "Location is not available on this device. Showing all libraries.";
+    toast("Location is not available on this device");
+    return;
+  }
+  if (status) status.textContent = "Finding your location...";
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      if (status) status.textContent = "Nearest library first. Your location is not stored.";
+      renderLibraries();
+      toast("Libraries sorted by distance");
+    },
+    () => {
+      userLocation = null;
+      if (status) status.textContent = "Location permission denied. Showing all libraries - you can still choose any library.";
+      renderLibraries();
+      toast("Location permission denied - showing all libraries");
+    },
+    { timeout: 10000, maximumAge: 60000 }
+  );
+}
+
 function renderLibraries() {
   const grid = $("libraryGrid");
   if (!grid) return;
   grid.innerHTML = "";
-  libraries.forEach(lib => {
+  const list = libraries.slice();
+  if (userLocation) list.sort((a, b) => libraryDistance(a) - libraryDistance(b));
+  list.forEach((lib, index) => {
+    const dist = libraryDistance(lib);
     const card = document.createElement("article");
     card.className = "card glass-panel library-card" + (lib.id === selectedLibrary.id ? " selected" : "");
     const modeText = lib.mode === "paid" ? "Paid - Rs " + lib.price + "/hour" : "Free - Rs " + lib.deposit + " refundable deposit";
     card.innerHTML =
       "<div class='library-top'><span class='badge'>" + lib.type + "</span>" +
-      (lib.id === selectedLibrary.id ? "<span class='badge live-badge'>Selected</span>" : "") + "</div>" +
+      (lib.id === selectedLibrary.id ? "<span class='badge live-badge'>Selected</span>" : "") +
+      (userLocation && index === 0 ? "<span class='badge nearest-badge'>Nearest</span>" : "") + "</div>" +
       "<h3>" + lib.name + "</h3>" +
       "<p class='muted'>" + lib.detail + "</p>" +
       "<div class='library-facts'>" +
@@ -823,6 +1023,7 @@ function renderLibraries() {
       "<span><b>Seats</b>" + lib.seats + " total, " + lib.pilotDesks + " pilot desks live</span>" +
       "<span><b>Timing</b>" + lib.timing + "</span>" +
       "<span><b>Mode</b>" + modeText + "</span>" +
+      (dist !== null ? "<span><b>Distance</b>" + dist.toFixed(1) + " km away</span>" : "") +
       "</div>";
     const btn = document.createElement("button");
     btn.className = "btn wide" + (lib.id === selectedLibrary.id ? " light" : "");

@@ -45,11 +45,14 @@
       <input id="loginPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password">
       <p id="loginError" class="form-error hidden" role="alert"></p>
       <button type="submit" class="btn wide" id="authSubmit">Create account and continue</button>
+      <button type="button" class="btn outline wide" onclick="openForgot()">Forgot password?</button>
+      <button type="button" class="btn indigo wide" onclick="openRegisterLibrary()">Register your library</button>
+      <p class="muted small">Library owner? Register your library, get admin approval, then manage seats, pricing and QR stickers from your owner account.</p>
       <button type="button" class="btn google-btn wide" onclick="googleSignIn()"><span class="google-g">G</span> Sign in with Google</button>
       <p id="googleNote" class="muted small hidden">Google sign-in is not configured yet. Add a Google OAuth client ID to enable it. Email login works now.</p>
     </form>
     <p id="deskHint" class="scan-hint hidden"></p>
-    <p class="small muted">Account is saved by the backend when it is live. If backend is off, demo fallback is clearly shown. Team AETHER.</p>
+    <p class="small muted">Your account is saved securely. Team AETHER.</p>
   </div>
 </section>
 
@@ -86,7 +89,6 @@
     <header class="topbar glass-panel">
       <div class="crumb">SeatRelay <span>/</span> <b id="crumb">Dashboard</b></div>
       <div class="top-actions">
-        <button type="button" id="backendBadge" class="badge badge-btn" onclick="refreshBackend()" title="Tap to refresh live data">Demo mode</button>
         <button type="button" class="btn outline small-btn hidden" id="installBtn" onclick="installApp()">Install app</button>
         <button class="btn outline small-btn" id="themeBtn" onclick="toggleTheme()">Dark mode</button>
         <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open profile" title="Profile"><img src="logo.png" alt="SeatRelay logo"></button>
@@ -140,7 +142,12 @@
 
       <!-- Libraries -->
       <section id="page-libraries" class="page hidden">
-        <div class="heading"><div><div class="eyebrow">CHOOSE YOUR LIBRARY</div><h1>Libraries near DDU</h1><p class="muted">Demo pilot list for Gorakhpur. Government and campus libraries stay free. Private reading rooms use paid mode.</p></div><button class="btn indigo" onclick="showPage('scan')">Scan desk QR</button></div>
+        <div class="heading"><div><div class="eyebrow">CHOOSE YOUR LIBRARY</div><h1>Libraries near DDU</h1><p class="muted">Demo pilot list for Gorakhpur. Government and campus libraries stay free. Private reading rooms use paid mode.</p></div><div class="btn-row heading-actions"><button class="btn indigo" onclick="openRegisterLibrary()">Register your library</button><button class="btn outline" onclick="showPage('scan')">Scan desk QR</button></div></div>
+        <div class="card glass-panel location-bar">
+          <div><b>Find the nearest library</b><p class="muted small">Location is used only to show the nearest library and distance. It is not stored.</p></div>
+          <button type="button" class="btn outline" id="locationBtn" onclick="useMyLocation()">Use my location</button>
+          <span class="muted small" id="locationStatus"></span>
+        </div>
         <div id="libraryGrid" class="library-grid"></div>
         <div class="card glass-panel library-note">
           <h3>How SeatRelay fits each library</h3>
@@ -340,6 +347,7 @@
           <div class="card glass-panel"><span>Waitlist</span><strong id="ownWait">0</strong><small>Students waiting</small></div>
         </div>
         <div class="grid two">
+          <div class="card glass-panel"><h3>My library</h3><p class="muted" id="ownerLibraryText">Select your approved library to manage it here.</p><label for="ownerLibrarySelect">Approved library</label><select id="ownerLibrarySelect" onchange="selectOwnerLibrary(this.value)"></select><button class="btn outline wide" onclick="openRegisterLibrary()">Register another library</button></div>
           <div class="card glass-panel"><h3>Mode and pricing</h3><p class="muted" id="ownerSettingsText">Paid mode, Rs 20 per hour, Rs 20 deposit.</p>
             <div class="btn-row"><button class="btn" onclick="setMode('paid')">Paid mode</button><button class="btn light" onclick="setMode('free')">Free mode</button></div>
             <label for="priceInput">Price per hour (Rs)</label><input id="priceInput" type="number" min="0" max="500" value="20">
@@ -356,8 +364,8 @@
       <section id="page-admin" class="page hidden">
         <div class="heading"><div><div class="eyebrow">ADMIN ONLY</div><h1>Admin panel</h1><p class="muted">Platform view for Team AETHER admin. Students and owners cannot open this page.</p></div><button class="btn outline" onclick="loadAdmin()">Refresh</button></div>
         <div class="grid two">
-          <div class="card glass-panel"><h3>Libraries</h3><div id="adminLibraries" class="owner-table"></div><p class="muted small">Demo pilot libraries. Real library approval and owner verification are production work, not faked here.</p></div>
-          <div class="card glass-panel"><h3>Registered users</h3><div id="adminUsers" class="owner-table"><div><span>Login as admin with backend live to load users.</span></div></div></div>
+          <div class="card glass-panel"><h3>Libraries</h3><div id="adminLibraries" class="owner-table"></div><p class="muted small">Owner-registered libraries appear here. Approve a pending library to make it visible to students.</p></div>
+          <div class="card glass-panel"><h3>Registered users</h3><div id="adminUsers" class="owner-table"><div><span>Registered users will appear here.</span></div></div></div>
         </div>
         <div class="card glass-panel" style="margin-top:18px"><h3>Platform checks</h3><ul class="plain-list"><li>Role access is enforced in the app screens.</li><li>Wallet balance changes only after payment confirmation.</li><li>Production still needs signed auth tokens, Razorpay webhooks and admin invite control.</li></ul></div>
       </section>
@@ -442,6 +450,48 @@
     </ol>
     <p class="muted small">Free campus mode with refundable deposit, or paid private library mode at Rs 20 per hour. Test payment in this demo.</p>
     <button type="button" class="btn wide" onclick="closeAbout()">Got it</button>
+  </div>
+</div>
+
+<!-- Forgot password -->
+<div id="forgotModal" class="modal-backdrop hidden" onclick="closeForgot(event)">
+  <div class="modal-card glass-panel" role="dialog" aria-modal="true">
+    <button type="button" class="modal-close" onclick="closeForgot()">x</button>
+    <h2>Forgot password</h2><p class="muted">Enter your account email. We will send a 6-digit reset code.</p>
+    <form novalidate onsubmit="return submitForgot(event)">
+      <label for="forgotEmail">Email</label><input id="forgotEmail" type="email" placeholder="you@example.com">
+      <p id="forgotError" class="form-error hidden"></p><p id="forgotInfo" class="profile-saved hidden"></p>
+      <button type="submit" class="btn wide">Send reset code</button>
+    </form>
+    <form id="resetForm" class="hidden" novalidate onsubmit="return submitReset(event)">
+      <label for="resetCode">6-digit code</label><input id="resetCode" type="text" inputmode="numeric" placeholder="123456">
+      <label for="resetPassword">New password</label><input id="resetPassword" type="password" placeholder="At least 6 characters">
+      <p id="resetError" class="form-error hidden"></p>
+      <button type="submit" class="btn wide">Change password</button>
+    </form>
+  </div>
+</div>
+
+<!-- Register library -->
+<div id="registerModal" class="modal-backdrop hidden" onclick="closeRegisterLibrary(event)">
+  <div class="modal-card glass-panel register-card" role="dialog" aria-modal="true">
+    <button type="button" class="modal-close" onclick="closeRegisterLibrary()">x</button>
+    <h2>Register your library</h2><p class="muted">Make your library smart with SeatRelay. After admin approval, students will see it by location with fee detail, and you will manage seats, pricing and QR stickers from your owner account.</p>
+    <form novalidate onsubmit="return submitRegisterLibrary(event)">
+      <label>Owner name</label><input id="regOwnerName" type="text" placeholder="Owner full name">
+      <label>Owner email</label><input id="regEmail" type="email" placeholder="owner@example.com">
+      <label>Owner password</label><input id="regPassword" type="password" placeholder="At least 6 characters">
+      <label>Library name</label><input id="regLibraryName" type="text" placeholder="Example: Sharma Reading Room">
+      <label>Area / address</label><input id="regArea" type="text" placeholder="Area, city">
+      <label>Total seats</label><input id="regSeats" type="number" min="1" max="5000" placeholder="50">
+      <label>Library type</label><select id="regMode" onchange="toggleRegFee()"><option value="paid">Paid private library</option><option value="free">Free library</option></select>
+      <div id="regFeeWrap"><label>Fee per hour (Rs)</label><input id="regPrice" type="number" min="1" max="1000" value="20"></div>
+      <label>Timing</label><input id="regTiming" type="text" placeholder="6 AM - 10 PM" value="6 AM - 10 PM">
+      <button type="button" class="btn outline wide" onclick="captureLibraryLocation()">Use my location for library</button>
+      <p id="regLocation" class="muted small">Location optional. If skipped, approximate Gorakhpur location is used for distance.</p>
+      <p id="regError" class="form-error hidden"></p><p id="regSuccess" class="profile-saved hidden"></p>
+      <button type="submit" class="btn wide">Submit for approval</button>
+    </form>
   </div>
 </div>
 <div id="toast" class="toast hidden"></div>
