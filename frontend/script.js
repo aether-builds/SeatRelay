@@ -174,10 +174,8 @@ function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.t
 // Profile helpers
 function relayCredits() { return Number(localStorage.getItem("seatrelay_relay_credits") || 0); }
 function updateUserUI() {
-  const first = userName ? userName[0].toUpperCase() : "?";
   $("sideUserName").textContent = userName || "Your name";
-  $("sideAvatar").textContent = first;
-  $("topAvatar").textContent = first;
+  // Avatar circles show the SeatRelay logo image from index.html.
   const hour = new Date().getHours();
   const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   $("greeting").textContent = userName ? part + ", " + userName.split(" ")[0] : part;
@@ -187,7 +185,7 @@ function updateUserUI() {
 function renderProfile() {
   if (!$("profileName")) return;
   const desk = desks.find(d => d.id === myDesk);
-  $("profileAvatar").textContent = userName ? userName[0].toUpperCase() : "?";
+  // Profile avatar shows the SeatRelay logo image from index.html.
   $("profileName").textContent = userName || "Your name";
   $("profileEmail").textContent = userEmail || "No email saved";
   $("profileRole").textContent = role[0].toUpperCase() + role.slice(1) + " account";
@@ -1026,3 +1024,38 @@ function toggleFairMode() {
 drawSettings();
 
 applyRoleAccess();
+
+
+// PWA install support
+let installPrompt = null;
+function showInstallButtons(show) {
+  ["installBtn", "installBtnProfile"].forEach(id => {
+    const el = $(id);
+    if (el) el.classList.toggle("hidden", !show);
+  });
+}
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  showInstallButtons(true);
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  showInstallButtons(false);
+  toast("SeatRelay installed");
+});
+async function installApp() {
+  if (!installPrompt) {
+    toast("Use browser menu: Install app, or Share then Add to Home Screen");
+    return;
+  }
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  showInstallButtons(false);
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}

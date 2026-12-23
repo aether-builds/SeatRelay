@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SeatRelay - Smart Library Seat Relay</title>
-  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="icon" type="image/png" href="logo.png?v=2">
+<link rel="apple-touch-icon" href="logo.png?v=2">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a6b4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SeatRelay">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -71,7 +77,7 @@
       <button data-page="settings" onclick="showPage('settings')"><span>Profile</span></button>
     </nav>
     <button type="button" class="side-user side-user-btn" onclick="showPage('settings')" aria-label="Open profile" title="Profile">
-      <span class="avatar" id="sideAvatar">?</span>
+      <span class="avatar logo-avatar" id="sideAvatar"><img src="logo.png" alt="SeatRelay logo"></span>
       <span class="side-user-text"><b id="sideUserName">Your name</b><small id="sideUserRole">Student account</small></span>
     </button>
   </aside>
@@ -81,8 +87,9 @@
       <div class="crumb">SeatRelay <span>/</span> <b id="crumb">Dashboard</b></div>
       <div class="top-actions">
         <button type="button" id="backendBadge" class="badge badge-btn" onclick="refreshBackend()" title="Tap to refresh live data">Demo mode</button>
+        <button type="button" class="btn outline small-btn hidden" id="installBtn" onclick="installApp()">Install app</button>
         <button class="btn outline small-btn" id="themeBtn" onclick="toggleTheme()">Dark mode</button>
-        <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open profile" title="Profile">?</button>
+        <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open profile" title="Profile"><img src="logo.png" alt="SeatRelay logo"></button>
       </div>
     </header>
 
@@ -360,7 +367,7 @@
         <div class="heading"><div><div class="eyebrow">MY ACCOUNT</div><h1>Profile</h1><p class="muted">Your SeatRelay account details and controls.</p></div></div>
         <div class="card glass-panel narrow profile-card">
           <div class="profile-head">
-            <div class="avatar profile-avatar" id="profileAvatar">?</div>
+            <div class="avatar profile-avatar logo-avatar" id="profileAvatar"><img src="logo.png" alt="SeatRelay logo"></div>
             <div class="profile-head-text">
               <h2 id="profileName">Your name</h2>
               <p class="muted" id="profileEmail">your@email.com</p>
@@ -393,6 +400,7 @@
           </div>
           <div class="setting-row"><div><b>Waitlist alerts</b><p class="muted small">Notify when a seat frees.</p></div><button class="btn light small-btn" id="alertsBtn" onclick="toggleAlerts()">On</button></div>
           <div class="setting-row" data-roles="owner admin"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" id="fairBtn" onclick="toggleFairMode()">Off</button></div>
+          <div class="setting-row"><div><b>Install SeatRelay app</b><p class="muted small" id="installHint">Install on your phone home screen for app-like access. On iPhone: Share, then Add to Home Screen.</p></div><button type="button" class="btn light small-btn hidden" id="installBtnProfile" onclick="installApp()">Install</button></div>
           <button class="btn outline wide" onclick="logout()">Sign out</button>
           <p class="muted small center">SeatRelay by Team AETHER - Surya Pratap Singh and Afeefa Zareen Khan</p>
         </div>
@@ -412,7 +420,7 @@
 </div>
 
 
-<!-- About panel, opened by tapping the S logo -->
+<!-- About panel, opened by tapping the SeatRelay logo -->
 <div id="aboutModal" class="modal-backdrop hidden" onclick="closeAbout(event)">
   <div class="modal-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <button type="button" class="modal-close" onclick="closeAbout()" aria-label="Close">x</button>

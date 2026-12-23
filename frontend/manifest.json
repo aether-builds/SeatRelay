@@ -1,0 +1,1 @@
+{"background_color":"#f7f3ea","description":"Scan. Sit. Relay. QR seat relay for smart libraries and study rooms.","display":"standalone","icons":[{"purpose":"any maskable","sizes":"512x512","src":"logo.png","type":"image/png"}],"name":"SeatRelay","scope":".","short_name":"SeatRelay","start_url":".","theme_color":"#0a6b4f"}

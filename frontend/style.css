@@ -193,3 +193,7 @@ body.dark .profile-saved{color:#6ee7b7}.profile-actions{margin:16px 0 4px}
 /* SeatRelay logo image */
 .brand-mark img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .brand-mark{overflow:hidden;padding:0}
+
+/* Logo avatars and install button */
+.avatar{overflow:hidden;padding:0}
+.avatar img,.logo-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
