@@ -19,10 +19,16 @@
     <h1>SeatRelay</h1>
     <p class="tagline">Scan. Sit. Relay.</p>
     <p class="muted">Smart library seat relay for students and reading room owners.</p>
-    <div class="role-row">
+    <div class="auth-mode-row">
+      <button type="button" id="authSignup" class="role-btn active" onclick="pickAuthMode('signup')">Sign up</button>
+      <button type="button" id="authLogin" class="role-btn" onclick="pickAuthMode('login')">Login</button>
+    </div>
+    <div class="role-row three">
       <button type="button" id="roleStudent" class="role-btn active" onclick="pickRole('student')">Student</button>
       <button type="button" id="roleOwner" class="role-btn" onclick="pickRole('owner')">Owner</button>
+      <button type="button" id="roleAdmin" class="role-btn" onclick="pickRole('admin')">Admin</button>
     </div>
+    <p class="muted small" id="roleHelp">Student access: seats, scan, relay, waitlist and wallet. Owner tools stay hidden.</p>
     <form id="loginForm" novalidate onsubmit="return submitLogin(event)">
       <label for="loginName">Full name</label>
       <input id="loginName" type="text" placeholder="Your full name" autocomplete="name">
@@ -31,9 +37,12 @@
       <label for="loginPassword">Password</label>
       <input id="loginPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password">
       <p id="loginError" class="form-error hidden" role="alert"></p>
-      <button type="submit" class="btn wide">Continue to SeatRelay</button>
+      <button type="submit" class="btn wide" id="authSubmit">Create account and continue</button>
+      <button type="button" class="btn google-btn wide" onclick="googleSignIn()"><span class="google-g">G</span> Sign in with Google</button>
+      <p id="googleNote" class="muted small hidden">Google sign-in is not configured yet. Add a Google OAuth client ID to enable it. Email login works now.</p>
     </form>
-    <p class="small muted">Demo login for hackathon build. Team AETHER.</p>
+    <p id="deskHint" class="scan-hint hidden"></p>
+    <p class="small muted">Account is saved by the backend when it is live. If backend is off, demo fallback is clearly shown. Team AETHER.</p>
   </div>
 </section>
 
@@ -46,6 +55,8 @@
     </button>
     <nav class="nav">
       <button data-page="dashboard" class="active" onclick="showPage('dashboard')"><span>Dashboard</span></button>
+      <button data-page="libraries" onclick="showPage('libraries')"><span>Libraries</span></button>
+      <button data-page="scan" onclick="showPage('scan')"><span>Scan desk QR</span></button>
       <button data-page="seats" onclick="showPage('seats')"><span>Find a seat</span></button>
       <button data-page="relay" onclick="showPage('relay')"><span>Seat Relay</span></button>
       <button data-page="waitlist" onclick="showPage('waitlist')"><span>Waitlist</span></button>
@@ -53,13 +64,15 @@
       <button data-page="pass" onclick="showPage('pass')"><span>QR access pass</span></button>
       <button data-page="focus" onclick="showPage('focus')"><span>Focus tracker</span></button>
       <button data-page="assistant" onclick="showPage('assistant')"><span>Seat Assistant</span></button>
-      <button data-page="owner" onclick="showPage('owner')"><span>Owner dashboard</span></button>
-      <button data-page="settings" onclick="showPage('settings')"><span>Settings</span></button>
+      <button data-page="owner" data-roles="owner admin" onclick="showPage('owner')"><span>Owner dashboard</span></button>
+      <button data-page="stickers" data-roles="owner admin" onclick="showPage('stickers')"><span>Desk QR stickers</span></button>
+      <button data-page="admin" data-roles="admin" onclick="showPage('admin')"><span>Admin panel</span></button>
+      <button data-page="settings" onclick="showPage('settings')"><span>Profile</span></button>
     </nav>
-    <div class="side-user">
-      <div class="avatar" id="sideAvatar">?</div>
-      <div><b id="sideUserName">Your name</b><small id="sideUserRole">Student account</small></div>
-    </div>
+    <button type="button" class="side-user side-user-btn" onclick="showPage('settings')" aria-label="Open profile" title="Profile">
+      <span class="avatar" id="sideAvatar">?</span>
+      <span class="side-user-text"><b id="sideUserName">Your name</b><small id="sideUserRole">Student account</small></span>
+    </button>
   </aside>
 
   <main class="main">
@@ -68,7 +81,7 @@
       <div class="top-actions">
         <button type="button" id="backendBadge" class="badge badge-btn" onclick="refreshBackend()" title="Tap to refresh live data">Demo mode</button>
         <button class="btn outline small-btn" id="themeBtn" onclick="toggleTheme()">Dark mode</button>
-        <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open settings" title="Settings">?</button>
+        <button type="button" class="avatar avatar-btn" id="topAvatar" onclick="showPage('settings')" aria-label="Open profile" title="Profile">?</button>
       </div>
     </header>
 
@@ -78,6 +91,17 @@
         <div class="heading">
           <div><div class="eyebrow">TODAY</div><h1 id="greeting">Good evening</h1><p class="muted">Reserve a desk, take an honest break, relay your seat to the next student.</p></div>
           <button class="btn" onclick="showPage('seats')">Find a seat</button>
+        </div>
+        <div class="library-banner card glass-panel">
+          <div>
+            <div class="eyebrow">YOUR LIBRARY</div>
+            <h3 id="dashLibraryName">DDU Central Library</h3>
+            <p class="muted" id="dashLibraryDetail">Government / campus library - Free booking, refundable Rs 20 deposit.</p>
+          </div>
+          <div class="btn-row banner-actions">
+            <button class="btn indigo" onclick="showPage('scan')">Scan desk QR</button>
+            <button class="btn outline" onclick="showPage('libraries')">Change library</button>
+          </div>
         </div>
         <div class="grid stats">
           <div class="card glass-panel"><span>Free seats</span><strong id="freeCount">0</strong><small>Ready to sit</small></div>
@@ -105,12 +129,71 @@
         </div>
       </section>
 
+
+      <!-- Libraries -->
+      <section id="page-libraries" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">CHOOSE YOUR LIBRARY</div><h1>Libraries near DDU</h1><p class="muted">Demo pilot list for Gorakhpur. Government and campus libraries stay free. Private reading rooms use paid mode.</p></div><button class="btn indigo" onclick="showPage('scan')">Scan desk QR</button></div>
+        <div id="libraryGrid" class="library-grid"></div>
+        <div class="card glass-panel library-note">
+          <h3>How SeatRelay fits each library</h3>
+          <ul class="plain-list">
+            <li><b>Free government / campus mode:</b> student ID check-in, Rs 0 booking, optional refundable Rs 20 anti-hogging deposit.</li>
+            <li><b>Paid private mode:</b> Rs 20 per hour from test wallet, billing stops on release or relay. Owner plan pitch: Rs 149 per desk per month.</li>
+            <li>Every desk gets one printed QR sticker. Scan first, then sit.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Scan desk QR -->
+      <section id="page-scan" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">SCAN FIRST, THEN SIT</div><h1>Scan desk QR</h1><p class="muted" id="scanLibraryText">Point your phone camera at the QR sticker on your desk in DDU Central Library.</p></div></div>
+        <div class="grid two">
+          <div class="card glass-panel scan-card">
+            <div class="scan-frame">
+              <video id="scanVideo" playsinline muted></video>
+              <div id="scanPlaceholder" class="scan-placeholder"><div class="brand-mark big">S</div><p>Camera is off</p><small>Tap Start camera and allow permission.</small></div>
+              <div class="scan-line"></div>
+            </div>
+            <p id="scanStatus" class="muted">Ready to scan a desk QR sticker.</p>
+            <p id="scanError" class="form-error hidden" role="alert"></p>
+            <div class="btn-row">
+              <button class="btn indigo" id="startScanBtn" onclick="startScan()">Start camera</button>
+              <button class="btn outline hidden" id="stopScanBtn" onclick="stopScan()">Stop camera</button>
+            </div>
+            <p class="muted small">Camera scanning needs a secure page and browser support. If it does not work, use the desk code below.</p>
+          </div>
+          <div class="card glass-panel">
+            <h3>Enter desk code</h3>
+            <p class="muted">No camera? Type the code printed under the QR sticker, like D-01 or Desk 1.</p>
+            <form novalidate onsubmit="return submitDeskCode(event)">
+              <label for="deskCode">Desk code</label>
+              <input id="deskCode" type="text" placeholder="D-01" autocomplete="off">
+              <p id="deskCodeError" class="form-error hidden" role="alert"></p>
+              <button type="submit" class="btn wide">Check in to this desk</button>
+            </form>
+            <div class="scan-steps">
+              <p><b>1.</b> Reach your desk and scan its QR sticker.</p>
+              <p><b>2.</b> SeatRelay checks you in. One student, one seat.</p>
+              <p><b>3.</b> Break, release or relay from your phone.</p>
+            </div>
+            <button class="btn light wide" data-roles="owner admin" onclick="showPage('stickers')">See printable desk stickers</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Printable desk QR stickers -->
+      <section id="page-stickers" class="page hidden">
+        <div class="heading no-print"><div><div class="eyebrow">FOR LIBRARY OWNER</div><h1>Desk QR stickers</h1><p class="muted" id="stickerLibraryText">Print one sticker for each desk in DDU Central Library. Students scan it to check in.</p></div><button class="btn" onclick="printStickers()">Print stickers</button></div>
+        <div id="stickerGrid" class="sticker-grid"></div>
+        <p class="muted small no-print">Each QR opens SeatRelay with that desk selected, for example seatrelay-rho.vercel.app/?desk=1.</p>
+      </section>
+
       <!-- Seats -->
       <section id="page-seats" class="page hidden">
-        <div class="heading"><div><div class="eyebrow">SPACE FINDER</div><h1>Find your study seat</h1><p class="muted">12 demo desks. Scan the desk QR in the real library, or tap a free desk here.</p></div><button class="btn outline" onclick="loadDesks()">Refresh</button></div>
+        <div class="heading"><div><div class="eyebrow">SPACE FINDER</div><h1>Find your study seat</h1><p class="muted" id="floorSub">DDU Central Library - 12 pilot desks. Scan the desk QR sticker, or tap a free desk here.</p></div><div class="btn-row heading-actions"><button class="btn indigo" onclick="showPage('scan')">Scan desk QR</button><button class="btn outline" onclick="loadDesks()">Refresh</button></div></div>
         <div class="grid floor">
           <div class="card glass-panel">
-            <div class="card-head"><h3>Main library floor map</h3><span class="muted small">Live states</span></div>
+            <div class="card-head"><h3 id="floorTitle">DDU Central Library floor map</h3><span class="muted small">Live states</span></div>
             <div id="seatGrid" class="seat-grid"></div>
             <div class="legend"><span><i class="dot free"></i>Free</span><span><i class="dot occupied"></i>Occupied</span><span><i class="dot break"></i>On Break</span><span><i class="dot relay"></i>Relay Available</span></div>
           </div>
@@ -120,7 +203,8 @@
             <p id="detailText" class="muted">Tap a free desk to book it. One student, one seat.</p>
             <div class="detail-row"><span>Status</span><b id="detailStatus">-</b></div>
             <div class="detail-row"><span>Student</span><b id="detailStudent">-</b></div>
-            <div class="detail-row"><span>Price</span><b id="detailPrice">Rs 20 / hour in paid mode</b></div>
+            <div class="detail-row"><span>Library</span><b id="detailLibrary">DDU Central Library</b></div>
+            <div class="detail-row"><span>Price</span><b id="detailPrice">Free, Rs 20 refundable deposit</b></div>
             <button class="btn wide" id="bookBtn" onclick="bookSelected()" disabled>Select a free seat</button>
           </aside>
         </div>
@@ -178,9 +262,31 @@
         <div class="heading"><div><div class="eyebrow">TEST PAYMENT</div><h1>Wallet</h1><p class="muted">Test-mode wallet for the demo. Real UPI payment comes later.</p></div></div>
         <div class="grid two">
           <div class="card glass-panel balance-card"><span>Balance</span><strong id="walletBalance">Rs 0</strong><small id="walletMode">Paid mode: Rs 20 per hour</small>
-            <div class="btn-row"><button class="btn" onclick="topupWallet()">Add Rs 100 test money</button><button class="btn light" onclick="loadWallet()">Refresh</button></div>
+            <h3 class="pay-title">Add money</h3>
+            <p class="muted small">Balance increases only after checkout payment succeeds. Test payment only in this demo.</p>
+            <div class="amount-row">
+              <button type="button" class="amount-btn" onclick="pickAmount(50)">Rs 50</button>
+              <button type="button" class="amount-btn active" onclick="pickAmount(100)">Rs 100</button>
+              <button type="button" class="amount-btn" onclick="pickAmount(200)">Rs 200</button>
+            </div>
+            <label for="payAmount">Custom amount</label>
+            <input id="payAmount" type="number" min="10" max="2000" value="100">
+            <div class="btn-row"><button class="btn" onclick="startCheckout()">Proceed to pay</button><button class="btn light" onclick="loadWallet()">Refresh</button></div>
+            <div id="checkoutBox" class="checkout-box hidden">
+              <h3>Test UPI checkout</h3>
+              <p class="muted small" id="checkoutText">Scan with a UPI app in production. In this demo, press Pay to simulate the payment gateway.</p>
+              <div class="fake-qr" id="payQr"></div>
+              <p><b id="payOrderText">Order pending</b></p>
+              <p id="payStatus" class="muted">Waiting for payment. Balance has not changed yet.</p>
+              <button class="btn wide" id="payNowBtn" onclick="confirmPayment()">Pay now (test)</button>
+              <button class="btn outline wide" id="payFailBtn" onclick="failPayment()">Simulate failed payment</button>
+              <p class="muted small">Production note: Razorpay or UPI collect flow will replace this test confirmation. No real money moves here.</p>
+            </div>
           </div>
-          <div class="card glass-panel"><h3>How billing works</h3><ul class="plain-list"><li>Private library: Rs 20 per hour, billing stops on release or relay.</li><li>Free campus mode: Rs 0 booking with refundable Rs 20 deposit.</li><li>Owner plan pitch: Rs 149 per desk per month.</li></ul></div>
+          <div>
+            <div class="card glass-panel"><h3>How billing works</h3><ul class="plain-list"><li>Private library: first hour is charged at check-in. Extra hours are charged on release or relay.</li><li>Free campus mode: Rs 0 booking. Refundable Rs 20 deposit is held only if wallet balance allows it, then returned on release or relay.</li><li>Owner plan pitch: Rs 149 per desk per month.</li></ul></div>
+            <div class="card glass-panel" style="margin-top:18px"><h3>Wallet history</h3><div id="walletHistory" class="owner-table"><div><span>No transactions yet</span></div></div></div>
+          </div>
         </div>
       </section>
 
@@ -228,19 +334,64 @@
         <div class="grid two">
           <div class="card glass-panel"><h3>Mode and pricing</h3><p class="muted" id="ownerSettingsText">Paid mode, Rs 20 per hour, Rs 20 deposit.</p>
             <div class="btn-row"><button class="btn" onclick="setMode('paid')">Paid mode</button><button class="btn light" onclick="setMode('free')">Free mode</button></div>
+            <label for="priceInput">Price per hour (Rs)</label><input id="priceInput" type="number" min="0" max="500" value="20">
+            <label for="depositInput">Refundable deposit (Rs)</label><input id="depositInput" type="number" min="0" max="500" value="20">
+            <button class="btn wide" onclick="savePricing()">Save pricing</button>
+            <button class="btn outline wide" onclick="showPage('stickers')">Print desk QR stickers</button>
             <p class="muted small">Pitch pricing, to validate with pilot reading rooms. No fake revenue shown.</p>
           </div>
-          <div class="card glass-panel"><h3>Live desks</h3><div id="ownerTable" class="owner-table"></div></div>
+          <div class="card glass-panel"><h3>Live desks and desk management</h3><p class="muted small">Owner can force-release a desk when a student leaves without checkout.</p><div id="ownerTable" class="owner-table"></div></div>
         </div>
       </section>
 
-      <!-- Settings -->
+      <!-- Admin -->
+      <section id="page-admin" class="page hidden">
+        <div class="heading"><div><div class="eyebrow">ADMIN ONLY</div><h1>Admin panel</h1><p class="muted">Platform view for Team AETHER admin. Students and owners cannot open this page.</p></div><button class="btn outline" onclick="loadAdmin()">Refresh</button></div>
+        <div class="grid two">
+          <div class="card glass-panel"><h3>Libraries</h3><div id="adminLibraries" class="owner-table"></div><p class="muted small">Demo pilot libraries. Real library approval and owner verification are production work, not faked here.</p></div>
+          <div class="card glass-panel"><h3>Registered users</h3><div id="adminUsers" class="owner-table"><div><span>Login as admin with backend live to load users.</span></div></div></div>
+        </div>
+        <div class="card glass-panel" style="margin-top:18px"><h3>Platform checks</h3><ul class="plain-list"><li>Role access is enforced in the app screens.</li><li>Wallet balance changes only after payment confirmation.</li><li>Production still needs signed auth tokens, Razorpay webhooks and admin invite control.</li></ul></div>
+      </section>
+
+      <!-- Profile -->
       <section id="page-settings" class="page hidden">
-        <div class="heading"><div><div class="eyebrow">ACCOUNT</div><h1>Settings</h1><p class="muted">Simple controls for the demo build.</p></div></div>
-        <div class="card glass-panel narrow">
-          <div class="setting-row"><div><b>Dark mode</b><p class="muted small">Glass theme in light and dark.</p></div><button class="btn light small-btn" onclick="toggleTheme()">Toggle</button></div>
+        <div class="heading"><div><div class="eyebrow">MY ACCOUNT</div><h1>Profile</h1><p class="muted">Your SeatRelay account details and controls.</p></div></div>
+        <div class="card glass-panel narrow profile-card">
+          <div class="profile-head">
+            <div class="avatar profile-avatar" id="profileAvatar">?</div>
+            <div class="profile-head-text">
+              <h2 id="profileName">Your name</h2>
+              <p class="muted" id="profileEmail">your@email.com</p>
+              <span class="badge" id="profileRole">Student account</span>
+            </div>
+          </div>
+          <div class="profile-grid">
+            <div><span>Selected library</span><b id="profileLibrary">-</b></div>
+            <div><span>Wallet balance</span><b id="profileWallet">Rs 0</b></div>
+            <div><span>Current session</span><b id="profileSession">No seat booked</b></div>
+            <div><span>Relay credits</span><b id="profileCredits">0</b></div>
+            <div><span>Account status</span><b id="profileStatus">-</b></div>
+            <div><span>Member since</span><b id="profileSince">-</b></div>
+          </div>
+          <form novalidate onsubmit="return submitProfile(event)">
+            <h3>Edit profile</h3>
+            <label for="profileNameInput">Full name</label>
+            <input id="profileNameInput" type="text" placeholder="Your full name" autocomplete="name">
+            <label for="profileEmailInput">Email address</label>
+            <input id="profileEmailInput" type="email" placeholder="you@example.com" autocomplete="email">
+            <p id="profileError" class="form-error hidden" role="alert"></p>
+            <p id="profileSaved" class="profile-saved hidden">Profile saved.</p>
+            <button type="submit" class="btn wide">Save profile</button>
+          </form>
+          <p class="muted small">Role is fixed by your account type. To change role, sign out and login with the correct account, or ask an admin. Students cannot promote themselves to owner or admin.</p>
+          <div class="btn-row profile-actions">
+            <button type="button" class="btn light" onclick="showPage('libraries')">Change library</button>
+            <button type="button" class="btn light" onclick="showPage('wallet')">Open wallet</button>
+            <button type="button" class="btn light" onclick="toggleTheme()">Toggle theme</button>
+          </div>
           <div class="setting-row"><div><b>Waitlist alerts</b><p class="muted small">Notify when a seat frees.</p></div><button class="btn light small-btn" id="alertsBtn" onclick="toggleAlerts()">On</button></div>
-          <div class="setting-row"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" id="fairBtn" onclick="toggleFairMode()">Off</button></div>
+          <div class="setting-row" data-roles="owner admin"><div><b>Exam-week fair mode</b><p class="muted small">Session limit in peak weeks.</p></div><button class="btn light small-btn" id="fairBtn" onclick="toggleFairMode()">Off</button></div>
           <button class="btn outline wide" onclick="logout()">Sign out</button>
           <p class="muted small center">SeatRelay by Team AETHER - Surya Pratap Singh and Afeefa Zareen Khan</p>
         </div>
@@ -248,12 +399,14 @@
     </div>
   </main>
 
-  <nav class="bottom-nav glass-panel">
-    <button data-page="dashboard" class="active" onclick="showPage('dashboard')">Home</button>
-    <button data-page="seats" onclick="showPage('seats')">Seats</button>
-    <button data-page="relay" onclick="showPage('relay')">Relay</button>
-    <button data-page="wallet" onclick="showPage('wallet')">Wallet</button>
-    <button data-page="owner" onclick="showPage('owner')">Owner</button>
+  <nav class="bottom-nav glass-panel" aria-label="Main navigation">
+    <button data-page="dashboard" class="active" onclick="showPage('dashboard')"><span class="nav-icon">⌂</span>Home</button>
+    <button data-page="libraries" data-roles="student owner" onclick="showPage('libraries')"><span class="nav-icon">▦</span>Libraries</button>
+    <button data-page="scan" data-roles="student admin" class="scan-nav" onclick="showPage('scan')"><span class="nav-icon">⌗</span>Scan QR</button>
+    <button data-page="seats" onclick="showPage('seats')"><span class="nav-icon">▤</span>Seats</button>
+    <button data-page="wallet" data-roles="student" onclick="showPage('wallet')"><span class="nav-icon">₹</span>Wallet</button>
+    <button data-page="owner" data-roles="owner admin" onclick="showPage('owner')"><span class="nav-icon">◈</span>Owner</button>
+    <button data-page="admin" data-roles="admin" onclick="showPage('admin')"><span class="nav-icon">★</span>Admin</button>
   </nav>
 </div>
 
