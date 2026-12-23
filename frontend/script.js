@@ -965,7 +965,7 @@ function renderStickers() {
     const card = document.createElement("article");
     card.className = "sticker-card";
     card.innerHTML =
-      "<div class='sticker-brand'><span class='brand-mark'>S</span><span>SeatRelay<small>SCAN. SIT. RELAY.</small></span></div>" +
+      "<div class='sticker-brand'><span class='brand-mark'><img src='logo.png' alt='SeatRelay logo'></span><span>SeatRelay<small>SCAN. SIT. RELAY.</small></span></div>" +
       "<h3>Desk " + id + "</h3>" +
       "<p class='sticker-library'>" + selectedLibrary.name + "</p>" +
       "<div class='fake-qr sticker-qr'></div>" +

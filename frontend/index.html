@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SeatRelay - Smart Library Seat Relay</title>
+  <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -15,7 +16,7 @@
 <!-- Login screen -->
 <section id="loginScreen" class="login-wrap">
   <div class="login-card glass-panel">
-    <button type="button" class="brand-mark big brand-btn" onclick="openAbout()" aria-label="About SeatRelay" title="About SeatRelay">S</button>
+    <button type="button" class="brand-mark big brand-btn" onclick="openAbout()" aria-label="About SeatRelay" title="About SeatRelay"><img src="logo.png" alt="SeatRelay logo"></button>
     <h1>SeatRelay</h1>
     <p class="tagline">Scan. Sit. Relay.</p>
     <p class="muted">Smart library seat relay for students and reading room owners.</p>
@@ -50,7 +51,7 @@
 <div id="appScreen" class="app hidden">
   <aside class="sidebar glass-panel">
     <button type="button" class="brand brand-btn" onclick="openAbout()" aria-label="About SeatRelay" title="About SeatRelay">
-      <span class="brand-mark">S</span>
+      <span class="brand-mark"><img src="logo.png" alt="SeatRelay logo"></span>
       <span class="brand-name">SeatRelay<small>SMART STUDY INFRASTRUCTURE</small></span>
     </button>
     <nav class="nav">
@@ -151,7 +152,7 @@
           <div class="card glass-panel scan-card">
             <div class="scan-frame">
               <video id="scanVideo" playsinline muted></video>
-              <div id="scanPlaceholder" class="scan-placeholder"><div class="brand-mark big">S</div><p>Camera is off</p><small>Tap Start camera and allow permission.</small></div>
+              <div id="scanPlaceholder" class="scan-placeholder"><div class="brand-mark big"><img src="logo.png" alt="SeatRelay logo"></div><p>Camera is off</p><small>Tap Start camera and allow permission.</small></div>
               <div class="scan-line"></div>
             </div>
             <p id="scanStatus" class="muted">Ready to scan a desk QR sticker.</p>
@@ -295,7 +296,7 @@
       <section id="page-pass" class="page hidden">
         <div class="heading"><div><div class="eyebrow">SECURE ACCESS</div><h1>QR access pass</h1><p class="muted">Desk QR check-in pass for your booked seat. In the library, scan the printed desk sticker.</p></div></div>
         <div class="card glass-panel narrow pass-card">
-          <button type="button" class="brand-mark brand-btn" onclick="openAbout()" aria-label="About SeatRelay">S</button><h3 id="passSeat">No active booking</h3><p class="muted" id="passText">Book a seat first, your pass appears here.</p>
+          <button type="button" class="brand-mark brand-btn" onclick="openAbout()" aria-label="About SeatRelay"><img src="logo.png" alt="SeatRelay logo"></button><h3 id="passSeat">No active booking</h3><p class="muted" id="passText">Book a seat first, your pass appears here.</p>
           <div class="fake-qr" id="passQr"></div><p class="small muted" id="passCaption">SEATRELAY PASS</p>
           <button class="btn wide" onclick="checkIn()">Simulate desk QR check-in</button>
         </div>
@@ -415,7 +416,7 @@
 <div id="aboutModal" class="modal-backdrop hidden" onclick="closeAbout(event)">
   <div class="modal-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
     <button type="button" class="modal-close" onclick="closeAbout()" aria-label="Close">x</button>
-    <div class="brand-mark big">S</div>
+    <div class="brand-mark big"><img src="logo.png" alt="SeatRelay logo"></div>
     <h2 id="aboutTitle">SeatRelay</h2>
     <p class="tagline">Scan. Sit. Relay.</p>
     <p class="muted">QR seat relay for smart libraries and study rooms. Every desk gets a live digital identity, so students see free seats before entering and owners see live occupancy.</p>

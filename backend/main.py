@@ -41,7 +41,10 @@ desks = [
 
 
 def db():
-    conn = db()
+    conn = sqlite3.connect("seatrelay.db")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS desks (id INTEGER PRIMARY KEY, data TEXT)"
+    )
     conn.execute(
         "CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, name TEXT, password TEXT, role TEXT)"
     )
